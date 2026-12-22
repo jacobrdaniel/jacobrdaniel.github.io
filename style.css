@@ -1,0 +1,241 @@
+:root{--bg:#000;--fg:#f2f2f2;--muted:#c8c8c8;--faint:#aaa;--line:#3a3a3a;--dot:#2a2a2a;--accent:#fff;--btn-bg:#1a1a1a;--btn-fg:#f2f2f2}
+:root[data-theme="light"]{--bg:#fff;--fg:#111;--muted:#444;--faint:#666;--line:#ccc;--dot:#ddd;--accent:#000;--btn-bg:#f4f4f4;--btn-fg:#111}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:19px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+a:hover{color:var(--accent)}
+
+/* Two-column profile layout: sidebar on the left, content card on the right. */
+.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:40px;max-width:1320px;margin:0 auto;padding:24px 32px 64px}
+
+.sidebar{padding-top:8px}
+.portrait{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:2px solid var(--line)}
+.name{font-size:34px;font-weight:600;letter-spacing:-.01em;line-height:1.25;margin:16px 0 0}
+.handle{font-size:23px;font-weight:300;color:var(--faint);margin:0 0 16px}
+.bio{margin:0 0 16px;color:var(--fg)}
+.github-link{display:inline-flex;color:var(--fg)}
+.github-link:hover{color:var(--accent);opacity:.7}
+/* Typst output injects a global "svg{fill:none}" rule; keep icon fills explicit. */
+.github-link svg path{fill:currentColor}
+.social{display:flex;align-items:center;gap:16px}
+.github-link svg .mail-env,.github-link svg .mail-flap{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.pages{display:flex;flex-direction:column;gap:2px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.pages a{display:block;padding:8px 14px;border-left:3px solid transparent;border-radius:0 6px 6px 0;text-decoration:none;color:var(--faint);font-size:18px}
+.pages a:hover{color:var(--fg);background:var(--btn-bg)}
+.pages a[aria-current="page"]{color:var(--fg);font-weight:600;border-left-color:var(--fg);background:var(--btn-bg)}
+.orgs{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
+.orgs h2{font-size:20px;font-weight:600;margin:0 0 12px}
+.org{display:inline-flex;margin-right:14px}
+.org:hover{opacity:.8}
+.org img{width:52px;height:52px;object-fit:contain}
+.stack{list-style:none;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:0;padding:0}
+.stack img{display:block;width:40px;height:40px;object-fit:contain}
+.facts{list-style:none;padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--line);font-size:18px}
+.facts li{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.facts svg{flex:none;color:var(--faint)}
+
+.card{border:1px solid var(--line);border-radius:8px;padding:32px 36px 20px;min-width:0;align-self:start;view-transition-name:card}
+.card p{margin:0 0 16px;font-size:19px}
+.card a{text-underline-offset:3px}
+.card h2{font-size:32px;font-weight:600;letter-spacing:-.01em;line-height:1.25;margin:0 0 20px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.card ul+h2{margin-top:36px}
+.card h3{font-size:20px;font-weight:600;margin:24px 0 10px}
+.card ul{margin:0 0 20px;padding-left:1.6em;font-size:19px}
+.card li{margin:6px 0}
+.card .activities>li{margin-bottom:18px}
+.card .activities>li>strong{display:block;font-weight:600;margin-bottom:8px}
+.card .activities ul{list-style:circle;margin:0}
+
+/* Academics: collapsible honor lists. */
+.honors{border:1px solid var(--line);border-radius:8px;margin:0 0 12px;max-width:560px}
+.honors summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;font-size:19px;font-weight:600}
+.honors summary::-webkit-details-marker{display:none}
+.honors summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+.honors[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+.honors summary:hover{background:var(--btn-bg);border-radius:8px}
+.honors[open] summary{border-bottom:1px solid var(--line);border-radius:8px 8px 0 0}
+.card .honors ul{margin:0;padding:12px 16px 12px 2.6em}
+
+/* Small logo used in place of a word in running text (e.g. Python). */
+.inline-icon{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em}
+
+/* Projects: cards in a grid; the featured card spans the full width with a visual beside the text. */
+.projects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.project{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.project:hover{transform:translateY(-3px);border-color:var(--faint);box-shadow:0 10px 30px -12px rgba(127,127,127,.35)}
+.project.featured{grid-column:1/-1;flex-direction:row}
+.project-body{padding:22px 24px;display:flex;flex-direction:column;gap:12px;min-width:0;flex:1}
+.project-head{display:flex;align-items:center;gap:12px}
+.project-head img{flex:none}
+.card .project h3{margin:0;font-size:22px}
+.project h3 a{text-decoration:none}
+.project h3 a:hover{text-decoration:underline}
+.card .project-desc{margin:0;color:var(--muted);font-size:17px}
+.card .project-points{margin:0;padding-left:1.3em;font-size:16px;color:var(--muted)}
+.card .project-points li{margin:2px 0}
+.card .tags{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
+.card .tags li{margin:0;font-size:13px;font-weight:500;padding:3px 10px;border:1px solid var(--line);border-radius:999px;color:var(--fg);background:var(--btn-bg)}
+.project-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:auto}
+.project-link{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:500;text-decoration:none;padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:var(--btn-bg);color:var(--fg)}
+.project-link:hover{border-color:var(--faint);color:var(--fg)}
+.project-link svg path{fill:currentColor}
+.project-meta{font-size:14px;color:var(--faint)}
+.lang-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--line)}
+.lang-bar span{display:block;height:100%}
+.lang-bar[hidden]{display:none}
+/* Collapsible group of related project cards. */
+.proj-group{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.proj-group summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:10px}
+.proj-group summary::-webkit-details-marker{display:none}
+.proj-group summary:hover{background:var(--btn-bg)}
+.proj-group summary::after{content:"";margin-left:auto;flex:none;width:9px;height:9px;border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);transform:rotate(45deg) translate(-2px,-2px);transition:transform .25s}
+.proj-group[open] summary::after{transform:rotate(-135deg) translate(-2px,-2px)}
+.proj-group[open] summary{border-bottom:1px solid var(--line);border-radius:10px 10px 0 0}
+.pg-icons{display:flex;flex:none}
+.pg-text{display:flex;flex-direction:column;min-width:0}
+.pg-title{font-size:20px;font-weight:600}
+.pg-meta{font-size:14px;color:var(--faint)}
+.pg-body{display:grid;gap:20px;padding:20px}
+/* Smooth open/close where supported (newer Chromium); other browsers just open instantly. */
+:root{interpolate-size:allow-keywords}
+.proj-group::details-content{height:0;overflow:clip;transition:height .35s ease,content-visibility .35s allow-discrete}
+.proj-group[open]::details-content{height:auto}
+@media(prefers-reduced-motion:reduce){.proj-group::details-content{transition:none}}
+.project.placeholder{border-style:dashed;justify-content:center}
+.project.placeholder:hover{transform:none;box-shadow:none}
+
+/* Animated x/y/z axes for the BMI270 card (an IMU measures motion along these axes). */
+.project-visual{flex:0 0 280px;display:grid;place-items:center;min-height:260px;border-right:1px solid var(--line);perspective:700px;background:radial-gradient(var(--line) 1px,transparent 1.2px) center/18px 18px}
+.gizmo{position:relative;width:0;height:0;transform-style:preserve-3d;transform:rotateX(-22deg) rotateY(35deg);animation:gizmo-spin 14s ease-in-out infinite}
+.axis{position:absolute;left:0;top:-1.5px;width:120px;height:3px;border-radius:2px;transform-origin:0 50%}
+.axis b{position:absolute;right:-18px;top:-11px;font:600 15px/1 Menlo,Consolas,"DejaVu Sans Mono",monospace}
+.axis.x{background:#e5484d;color:#e5484d}
+.axis.y{background:#30a46c;color:#30a46c;transform:rotateZ(-90deg)}
+.axis.y b{transform:rotateZ(90deg)}
+.axis.z{background:#3e8ed0;color:#3e8ed0;transform:rotateY(-90deg)}
+.axis.z b{transform:rotateY(90deg)}
+.chip{position:absolute;left:-34px;top:-34px;width:68px;height:68px;display:grid;place-items:center;border-radius:8px;background:#1e1e1e;color:#eaeaea;border:2px solid #555;font:600 11px Menlo,Consolas,"DejaVu Sans Mono",monospace;transform:rotateX(90deg);box-shadow:0 0 0 4px rgba(127,127,127,.15)}
+@keyframes gizmo-spin{
+  0%{transform:rotateX(-22deg) rotateY(35deg) rotateZ(0)}
+  25%{transform:rotateX(-10deg) rotateY(125deg) rotateZ(12deg)}
+  50%{transform:rotateX(-30deg) rotateY(215deg) rotateZ(-8deg)}
+  75%{transform:rotateX(-14deg) rotateY(305deg) rotateZ(10deg)}
+  100%{transform:rotateX(-22deg) rotateY(395deg) rotateZ(0)}
+}
+.card .project-sub{margin:-4px 0 0;font-size:15px;color:var(--faint)}
+.status{margin-left:auto;flex:none;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;color:#30a46c;border:1px solid currentColor}
+
+/* Research visual 1: laser pulses travelling along a beam and striking a material slab. */
+.laser{position:relative;width:230px;height:120px}
+.laser .beam{position:absolute;left:0;right:62px;top:59px;height:2px;background:linear-gradient(90deg,transparent,rgba(255,77,109,.45))}
+.laser .pulse{position:absolute;left:0;top:54px;width:28px;height:12px;border-radius:50%;background:radial-gradient(closest-side,#fff 0,#ff4d6d 45%,transparent 100%);filter:blur(.5px);opacity:0;animation:pulse-travel 2.4s cubic-bezier(.5,0,.9,.6) infinite}
+.laser .pulse:nth-child(3){animation-delay:.8s}
+.laser .pulse:nth-child(4){animation-delay:1.6s}
+.laser .slab{position:absolute;right:20px;top:8px;width:42px;height:104px;border-radius:4px;border:1px solid var(--faint);background:repeating-linear-gradient(135deg,var(--btn-bg) 0 6px,var(--line) 6px 8px)}
+.laser .impact{position:absolute;right:50px;top:48px;width:24px;height:24px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,200,120,.95),rgba(255,77,109,.6) 55%,transparent);animation:impact-glow .8s ease-out infinite}
+@keyframes pulse-travel{0%{transform:translateX(0);opacity:0}10%{opacity:1}100%{transform:translateX(150px);opacity:1}}
+@keyframes impact-glow{0%,30%{transform:scale(.4);opacity:.2}55%{transform:scale(1.5);opacity:1}100%{transform:scale(2.2);opacity:0}}
+
+/* Research visual 2: stochastic gradient descent on a loss surface, and random-walk sample paths with their endpoint distribution. */
+.stoch-visual{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:14px 0}
+.stoch-visual figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px}
+.stoch-visual figcaption{font-size:12px;color:var(--faint)}
+.stoch{display:block;overflow:visible}
+.stoch .contours ellipse{fill:none;stroke:var(--line);stroke-width:1.2}
+.stoch .minimum{fill:var(--fg)}
+.stoch .origin{fill:var(--fg)}
+.stoch path.sgd,.stoch path.walk{fill:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:path-draw 6s ease-in-out infinite}
+.stoch .p0{stroke:#3e8ed0}.stoch .p1{stroke:#9b72d6;animation-delay:.5s!important}.stoch .p2{stroke:#30a46c;animation-delay:1s!important}
+.stoch path.walk{stroke:#3e8ed0;stroke-width:1.3;opacity:.85;animation-duration:7s}
+.stoch .w1{stroke:#5aa0dc;animation-delay:.3s!important}.stoch .w2{stroke:#7a8fe0;animation-delay:.6s!important}.stoch .w3{stroke:#9b72d6;animation-delay:.9s!important}.stoch .w4{stroke:#4fb3a9;animation-delay:1.2s!important}.stoch .w5{stroke:#6c7fd8;animation-delay:1.5s!important}.stoch .w6{stroke:#b07cd8;animation-delay:1.8s!important}
+.stoch .bell{fill:rgba(155,114,214,.18);stroke:#9b72d6;stroke-width:1.4}
+.stoch .axis-line{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
+@keyframes path-draw{0%{stroke-dashoffset:1;opacity:0}8%{opacity:1}55%{stroke-dashoffset:0;opacity:1}85%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+/* Hash table card: keys pass through h(k) into slots; the third key collides and linear-probes to the next free slot. */
+.hashviz{position:relative;width:260px;height:250px}
+.hslot{position:absolute;left:170px;width:72px;height:28px;border:1.5px solid var(--line);border-radius:5px;background:var(--btn-bg)}
+.hslot em{position:absolute;left:-18px;top:5px;font:500 12px Menlo,Consolas,"DejaVu Sans Mono",monospace;font-style:normal;color:var(--faint)}
+.hslot:nth-child(3){animation:slot-flash 10s infinite}
+.hfn{position:absolute;left:76px;top:116px;width:58px;height:32px;display:grid;place-items:center;border-radius:6px;border:1.5px solid #9b72d6;color:#9b72d6;font:600 14px Menlo,Consolas,"DejaVu Sans Mono",monospace;background:rgba(155,114,214,.1)}
+.hkey{position:absolute;left:4px;top:120px;width:56px;height:24px;display:grid;place-items:center;border-radius:5px;background:#3e8ed0;color:#fff;font:600 13px Menlo,Consolas,"DejaVu Sans Mono",monospace;opacity:0;animation:10s ease-in-out infinite}
+.hkey.k1{animation-name:hk1}.hkey.k2{animation-name:hk2;background:#30a46c}.hkey.k3{animation-name:hk3;background:#e5484d}
+.hcollide{position:absolute;left:84px;top:66px;font:600 11px Menlo,Consolas,"DejaVu Sans Mono",monospace;color:#e5484d;opacity:0;animation:hcollide 10s infinite}
+/* slots: top = 20 + 32*i; a key sits 2px inside; dx 174 lands it in the slot column, dx 74 inside h(k) */
+@keyframes hk1{0%{opacity:0;transform:none}5%{opacity:1;transform:none}12%{transform:translate(74px,0)}20%,92%{opacity:1;transform:translate(174px,-34px)}100%{opacity:0;transform:translate(174px,-34px)}}
+@keyframes hk2{0%,22%{opacity:0;transform:none}27%{opacity:1;transform:none}34%{transform:translate(74px,0)}42%,92%{opacity:1;transform:translate(174px,62px)}100%{opacity:0;transform:translate(174px,62px)}}
+@keyframes hk3{0%,44%{opacity:0;transform:none}49%{opacity:1;transform:none}56%{transform:translate(74px,0)}63%{transform:translate(150px,-34px)}70%{transform:translate(150px,-34px)}78%,92%{opacity:1;transform:translate(174px,-2px)}100%{opacity:0;transform:translate(174px,-2px)}}
+@keyframes slot-flash{0%,60%,74%,100%{border-color:var(--line);box-shadow:0 0 0 0 transparent}63%,70%{border-color:#e5484d;box-shadow:0 0 0 3px rgba(229,72,77,.25)}}
+@keyframes hcollide{0%,60%,76%,100%{opacity:0}63%,72%{opacity:1}}
+/* Linked list card: a new node slides into its sorted position while the nodes after it shift down. */
+.llviz{position:relative;width:260px;height:250px}
+.llnode{position:absolute;left:70px;width:110px;height:30px}
+.lllink{position:absolute;left:0;top:-25px;fill:none;stroke:var(--faint);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.llbox{display:flex;height:30px;border:1.5px solid var(--faint);border-radius:5px;background:var(--btn-bg);overflow:hidden}
+.llbox i{width:22px;flex:none;position:relative}
+.llbox i:first-child{border-right:1.5px solid var(--line)}
+.llbox i:last-child{border-left:1.5px solid var(--line)}
+.llbox i::after{content:"";position:absolute;left:8px;top:11px;width:5px;height:5px;border-radius:50%;background:var(--faint)}
+.llbox b{flex:1;display:grid;place-items:center;font:600 14px Menlo,Consolas,"DejaVu Sans Mono",monospace;color:var(--fg)}
+.lltag{position:absolute;left:118px;top:7px;font:500 12px Menlo,Consolas,"DejaVu Sans Mono",monospace;font-style:normal;color:var(--faint)}
+.llnode.n3{animation:ll-shift 8s ease-in-out infinite}
+.llnode.nnew{opacity:0;animation:ll-insert 8s ease-in-out infinite}
+.llnode.nnew .llbox{border-color:#30a46c;background:rgba(48,164,108,.15)}
+.llnode.nnew .lllink{stroke:#30a46c}
+.llcall{position:absolute;left:70px;top:2px;font:600 12px Menlo,Consolas,"DejaVu Sans Mono",monospace;color:#30a46c;opacity:0;animation:ll-call 8s ease-in-out infinite}
+@keyframes ll-shift{0%,12%{transform:translateY(0)}25%,85%{transform:translateY(56px)}95%,100%{transform:translateY(0)}}
+@keyframes ll-insert{0%,25%{opacity:0;transform:translateX(-130px)}42%,85%{opacity:1;transform:translateX(0)}92%,100%{opacity:0;transform:translateX(0)}}
+@keyframes ll-call{0%,8%{opacity:0}16%,85%{opacity:1}92%,100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.gizmo,.laser *,.stoch path,.hashviz *,.llviz *{animation:none}.llnode.n3{transform:translateY(56px)}.llnode.nnew,.llcall{opacity:1}.hkey{opacity:1}.hkey.k1{transform:translate(174px,-34px)}.hkey.k2{transform:translate(174px,62px)}.hkey.k3{transform:translate(174px,-2px)}.stoch path{stroke-dashoffset:0}.laser .pulse{opacity:1}.laser .pulse:nth-child(3){transform:translateX(60px)}.laser .pulse:nth-child(4){transform:translateX(120px)}.project{transition:none}.project:hover{transform:none}}
+
+@media(max-width:768px){
+.layout{grid-template-columns:minmax(0,1fr);gap:28px;padding:64px 18px 40px}
+.pages{flex-direction:row;justify-content:space-between;gap:0;overflow-x:auto;scrollbar-width:none}
+.pages a{border-left:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;padding:6px 5px;font-size:15px;white-space:nowrap;flex:none}
+.pages a[aria-current="page"]{border-bottom-color:var(--fg)}
+body{font-size:17px}
+.card{padding:22px 20px 12px}
+.card h2{font-size:26px}
+.card ul{font-size:17px}
+.card h3{font-size:18px}
+.name{font-size:28px}
+.handle{font-size:20px}
+.portrait,.sidebar .facts,.sidebar .orgs{max-width:320px}
+.projects{grid-template-columns:minmax(0,1fr)}
+.project.featured{flex-direction:column}
+.project-visual{flex-basis:auto;min-height:200px;border-right:0;border-bottom:1px solid var(--line)}
+.project-body{padding:18px}
+.pg-body{padding:12px}
+.proj-group summary{padding:14px}
+}
+@media(max-width:420px){.pages{mask-image:linear-gradient(to right,#000 85%,transparent)}}
+
+pre,code{font:14px/1.5 Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre;tab-size:4;-moz-tab-size:4}
+pre{background:var(--bg);padding:16px 20px;margin:24px 0;overflow-x:auto;color:var(--fg)}
+pre code{background:none;padding:0}
+code{background:var(--bg);padding:2px 5px;border-radius:4px}
+pre code.hljs,code.hljs{background:var(--bg)}
+pre code.hljs{padding:0}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.typst{margin:24px 0}
+.typst svg{max-width:100%;height:auto}
+
+#theme-toggle{position:fixed;top:16px;right:16px;z-index:10;display:grid;place-items:center;width:40px;height:40px;padding:0;background:transparent;color:var(--fg);border:0;border-radius:7px;cursor:pointer}
+#theme-toggle:hover{background:transparent;color:var(--accent);opacity:.7}
+#theme-toggle .sun{display:none}
+:root[data-theme="light"] #theme-toggle .sun{display:block}
+:root[data-theme="light"] #theme-toggle .moon{display:none}
+/* Typst output injects a global "svg{fill:none}" rule; keep the icon fills explicit. */
+#theme-toggle .moon path,#theme-toggle .sun circle{fill:currentColor}
+
+/* Crossfade between color schemes (see theme toggle in index.html). */
+/* Every part of the page (root and the named card) fades on the same timing, so nothing switches ahead of the rest. */
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.9s;animation-timing-function:cubic-bezier(.4,0,.2,1)}
+
+/* Page switches (html.page-nav): only the card animates, old content slides out left, new slides in from the right. */
+html.page-nav::view-transition-old(root),html.page-nav::view-transition-new(root){animation:none}
+html.page-nav::view-transition-group(card){animation-duration:.35s}
+html.page-nav::view-transition-old(card){animation:page-out .2s ease-in both}
+html.page-nav::view-transition-new(card){animation:page-in .3s ease-out .1s both}
+@keyframes page-out{to{opacity:0;transform:translateX(-24px)}}
+@keyframes page-in{from{opacity:0;transform:translateX(24px)}}
