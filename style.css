@@ -127,8 +127,44 @@ a:hover{color:var(--accent)}
 .doc-meta{font-size:14px;color:var(--faint)}
 .card .doc-summary{margin:6px 0 0;font-size:15px;line-height:1.55;color:var(--muted)}
 .doc .project-link{flex:none}
+.card .doc{flex-wrap:wrap}
+.doc-actions{flex:none;display:flex;flex-direction:column;gap:8px}
+.doc-actions .project-link{justify-content:center}
+button.project-link{font-family:inherit;cursor:pointer}
+.preview-toggle{min-width:8.2em}
+/* In-page document preview: one page per view, scroll-snapped. --ratio is the page's width/height, set by the script;
+   tall pages are capped at 80% of the window height and centred. */
+.preview{flex:0 0 calc(100% - 44px);margin-left:44px}
+.preview-track{display:flex;aspect-ratio:var(--ratio);max-height:80vh;margin:0 auto;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;border:1px solid var(--line);border-radius:8px;background:var(--btn-bg)}
+.preview-track::-webkit-scrollbar{display:none}
+.preview-track:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.preview-track img{display:block;flex:0 0 100%;width:100%;height:100%;min-height:0;object-fit:contain;scroll-snap-align:start}
+.preview-bar{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px}
+.preview-btn{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--btn-bg);color:var(--fg);cursor:pointer}
+.preview-btn[hidden]{display:none}
+.preview-btn:hover:not(:disabled){border-color:var(--faint)}
+.preview-btn:disabled{opacity:.4;cursor:default}
+.preview-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.preview-count{min-width:64px;text-align:center;font-size:14px;color:var(--faint);font-variant-numeric:tabular-nums}
+.preview:fullscreen{display:flex;flex-direction:column;justify-content:center;padding:16px;background:#000}
+.preview:fullscreen .preview-track{flex:1;aspect-ratio:auto;max-height:none;border:0;border-radius:0;background:transparent}
 .doc-empty .doc-title{font-weight:500;color:var(--faint)}
 .doc-empty .doc-icon path{stroke-dasharray:3 2.5}
+
+/* marko card: a three-state Markov chain drawn by a script in index.html. */
+.markov{display:block;overflow:visible}
+.markov .edge{fill:none;stroke:var(--faint);stroke-width:1.3;opacity:.6;transition:opacity .2s,stroke .2s}
+.markov .edge.hot{stroke:var(--fg);opacity:1}
+.markov marker path{fill:var(--faint)}
+.markov .plabel{font-size:9px;fill:var(--faint);text-anchor:middle;dominant-baseline:middle;font-variant-numeric:tabular-nums}
+.markov .state{fill:var(--bg);stroke:currentColor;stroke-width:2;transition:fill .25s}
+.markov .state.on{fill:color-mix(in srgb,currentColor 35%,var(--bg))}
+.markov .sname{font-size:13px;font-weight:600;fill:var(--fg);text-anchor:middle;dominant-baseline:central}
+.markov .token{fill:var(--fg)}
+.markov .bar{fill:currentColor;opacity:.85}
+.markov .pi{stroke:var(--fg);stroke-width:1.2;stroke-dasharray:3 2}
+.markov .axis{stroke:var(--line)}
+.markov .caption{font-size:9px;fill:var(--faint);font-variant-numeric:tabular-nums}
 
 /* Animated x/y/z axes for the BMI270 card (an IMU measures motion along these axes). */
 .project-visual{flex:0 0 280px;display:grid;place-items:center;min-height:260px;border-right:1px solid var(--line);perspective:700px;background:radial-gradient(var(--line) 1px,transparent 1.2px) center/18px 18px}
@@ -224,7 +260,8 @@ body{font-size:17px}
 .docs-head{margin:-14px -16px 0;padding:24px 16px 20px}
 .card .doc{flex-wrap:wrap}
 .doc-text{flex-basis:calc(100% - 44px)}
-.doc .project-link{margin-left:44px}
+.doc-actions{flex-direction:row;margin-left:44px}
+.preview{flex-basis:100%;margin-left:0}
 .card h2{font-size:26px}
 .card ul{font-size:17px}
 .card h3{font-size:18px}

@@ -16,7 +16,7 @@ document.write('<link rel="stylesheet" id="hljs-light" href="'+HLJS+'github.min.
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -200,6 +200,155 @@ addEventListener("DOMContentLoaded",()=>{
   requestAnimationFrame(frame);
 });
 </script>
+<script>
+// Document previews: each "Preview" button opens a strip of the document's pages (images made by tools/render-previews.sh),
+// scrolled by swipe, buttons or arrow keys. The viewer is built, and its images requested, on first open.
+addEventListener("DOMContentLoaded",()=>{
+  const smooth=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  for(const viewer of document.querySelectorAll(".preview")){
+    const toggle=document.querySelector(`[aria-controls="${viewer.id}"]`);
+    const n=+viewer.dataset.count,[w,h]=viewer.dataset.size.split("x").map(Number),label=viewer.dataset.label||"Page";
+    let cur=0,track,count,prev,next;
+    const show=()=>{count.textContent=`${cur+1} / ${n}`;prev.disabled=cur===0;next.disabled=cur===n-1;};
+    const go=i=>track.scrollTo({left:Math.max(0,Math.min(n-1,i))*track.clientWidth,behavior:smooth?"smooth":"auto"});
+    const build=()=>{
+      viewer.innerHTML=`<div class="preview-track" tabindex="0" role="region" aria-roledescription="carousel" aria-label="${label}s"></div>
+        <div class="preview-bar">
+          <button type="button" class="preview-btn" aria-label="Previous ${label.toLowerCase()}">${icon("M15 18l-6-6 6-6")}</button>
+          <span class="preview-count" aria-live="polite"></span>
+          <button type="button" class="preview-btn" aria-label="Next ${label.toLowerCase()}">${icon("M9 6l6 6-6 6")}</button>
+          <button type="button" class="preview-btn preview-full" aria-label="Full screen" title="Full screen">${icon("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5")}</button>
+        </div>`;
+      track=viewer.querySelector(".preview-track");count=viewer.querySelector(".preview-count");
+      [prev,next]=viewer.querySelectorAll(".preview-btn");
+      const full=viewer.querySelector(".preview-full");
+      track.style.setProperty("--ratio",`${w}/${h}`);
+      for(let i=1;i<=n;i++){
+        const img=new Image(w,h);
+        img.src=viewer.dataset.src+String(i).padStart(2,"0")+".webp";
+        img.alt=`${label} ${i} of ${n}`;
+        img.decoding="async";
+        if(i>2)img.loading="lazy";
+        track.append(img);
+      }
+      track.addEventListener("scroll",()=>{if(track.clientWidth){cur=Math.round(track.scrollLeft/track.clientWidth);show();}},{passive:true});
+      // Keep the same page in view when the viewer changes size (window resize, full screen).
+      new ResizeObserver(()=>{track.scrollLeft=cur*track.clientWidth;}).observe(track);
+      prev.addEventListener("click",()=>go(cur-1));
+      next.addEventListener("click",()=>go(cur+1));
+      track.addEventListener("keydown",e=>{
+        const to={ArrowLeft:cur-1,ArrowRight:cur+1,Home:0,End:n-1}[e.key];
+        if(to===undefined)return;
+        e.preventDefault();
+        go(to);
+      });
+      if(!viewer.requestFullscreen)full.hidden=true;
+      full.addEventListener("click",()=>document.fullscreenElement?document.exitFullscreen():viewer.requestFullscreen());
+      document.addEventListener("fullscreenchange",()=>{
+        const on=document.fullscreenElement===viewer;
+        full.setAttribute("aria-label",on?"Exit full screen":"Full screen");
+        full.title=on?"Exit full screen":"Full screen";
+        if(on)track.focus();
+      });
+    };
+    toggle.addEventListener("click",()=>{
+      const open=viewer.hidden;
+      if(open&&!track)build();
+      viewer.hidden=!open;
+      toggle.setAttribute("aria-expanded",open);
+      toggle.textContent=open?"Hide preview":"Preview";
+      show();
+    });
+  }
+});
+</script>
+<script>
+// marko card: a three-state Markov chain. A pulse follows each transition, chosen with the probabilities on the arrows,
+// and the bars show the fraction of steps spent in each state approaching the stationary distribution (dashed lines).
+addEventListener("DOMContentLoaded",()=>{
+  const svg=document.querySelector(".markov");
+  if(!svg)return;
+  const NS="http://www.w3.org/2000/svg";
+  const make=(tag,attrs,parent=svg)=>{const el=document.createElementNS(NS,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);parent.append(el);return el;};
+  const P=[[.7,.2,.1],[.3,.5,.2],[.3,.3,.4]],PI=[8/16,5/16,3/16];
+  const NAMES=["A","B","C"],COLORS=["#3e8ed0","#9b72d6","#30a46c"];
+  const S=[{x:140,y:52},{x:56,y:170},{x:224,y:170}],R=18,MID={x:140,y:(52+170*2)/3};
+  const add=(a,b,k=1)=>({x:a.x+b.x*k,y:a.y+b.y*k}),sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
+  const unit=v=>{const l=Math.hypot(v.x,v.y);return {x:v.x/l,y:v.y/l};},rot=(v,a)=>({x:v.x*Math.cos(a)-v.y*Math.sin(a),y:v.x*Math.sin(a)+v.y*Math.cos(a)});
+  const pt=v=>`${v.x.toFixed(1)},${v.y.toFixed(1)}`;
+  make("path",{d:"M0 0L10 5L0 10z"},make("marker",{id:"mk-arrow",viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:6,markerHeight:6,orient:"auto"},make("defs",{})));
+  // Transitions: curved arrows between states (each direction on its own side) and a loop on the outside of each state.
+  const edges=[[],[],[]];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    let d,label;
+    if(i===j){
+      const u=unit(sub(S[i],MID));
+      d=`M${pt(add(S[i],rot(u,-.55),R))}C${pt(add(S[i],rot(u,-.75),R+28))} ${pt(add(S[i],rot(u,.75),R+28))} ${pt(add(S[i],rot(u,.55),R+1))}`;
+      label=add(S[i],u,R+30);
+    }else{
+      const dir=unit(sub(S[j],S[i])),n={x:dir.y,y:-dir.x},c=add({x:(S[i].x+S[j].x)/2,y:(S[i].y+S[j].y)/2},n,24);
+      const a=add(S[i],unit(sub(c,S[i])),R),b=add(S[j],unit(sub(c,S[j])),R+1);
+      d=`M${pt(a)}Q${pt(c)} ${pt(b)}`;
+      label=add({x:.25*a.x+.5*c.x+.25*b.x,y:.25*a.y+.5*c.y+.25*b.y},n,9);
+    }
+    edges[i][j]=make("path",{class:"edge",d,"marker-end":"url(#mk-arrow)"});
+    make("text",{class:"plabel",x:label.x.toFixed(1),y:label.y.toFixed(1)}).textContent=P[i][j];
+  }
+  const states=S.map((s,i)=>{
+    const g=make("g",{style:`color:${COLORS[i]}`});
+    const c=make("circle",{class:"state",cx:s.x,cy:s.y,r:R},g);
+    make("text",{class:"sname",x:s.x,y:s.y},g).textContent=NAMES[i];
+    return c;
+  });
+  const token=make("circle",{class:"token",r:4.5,opacity:0});
+  // Visit frequencies, with the stationary probability of each state marked.
+  const BASE=246,SCALE=56,bars=[];
+  for(let i=0;i<3;i++){
+    const x=112+i*28,g=make("g",{style:`color:${COLORS[i]}`});
+    bars.push(make("rect",{class:"bar",x:x-9,width:18,y:BASE,height:0},g));
+    make("line",{class:"pi",x1:x-13,x2:x+13,y1:BASE-PI[i]*SCALE,y2:BASE-PI[i]*SCALE},g);
+    make("text",{class:"caption",x,y:BASE+10,"text-anchor":"middle"},g).textContent=NAMES[i];
+  }
+  make("line",{class:"axis",x1:94,x2:186,y1:BASE,y2:BASE});
+  const nText=make("text",{class:"caption",x:28,y:BASE});
+  make("text",{class:"caption",x:252,y:BASE,"text-anchor":"end"}).textContent="- - π";
+  let cur=0,n=0,counts=[0,0,0];
+  const visit=i=>{
+    cur=i;n++;counts[i]++;
+    states.forEach((c,k)=>c.classList.toggle("on",k===i));
+    bars.forEach((b,k)=>{const h=counts[k]/n*SCALE;b.setAttribute("y",(BASE-h).toFixed(1));b.setAttribute("height",h.toFixed(1));});
+    nText.textContent=`n = ${n}`;
+  };
+  const pick=i=>{let r=Math.random(),j=0;while(j<2&&(r-=P[i][j])>0)j++;return j;};
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){
+    visit(0);
+    for(let k=1;k<500;k++)visit(pick(cur));
+    return;
+  }
+  visit(0);
+  const MOVE=700,REST=200,RESET=200;
+  let phase="rest",t=0,last=0,next=0,path=null,len=0;
+  const frame=now=>{
+    requestAnimationFrame(frame);
+    const dt=Math.min(now-(last||now),100);last=now;
+    if(!svg.getClientRects().length)return;
+    t+=dt;
+    if(phase==="rest"&&t>=REST){
+      if(n>=RESET){n=0;counts=[0,0,0];visit(cur);}
+      next=pick(cur);path=edges[cur][next];len=path.getTotalLength();
+      path.classList.add("hot");token.setAttribute("opacity",1);
+      phase="move";t=0;
+    }
+    if(phase==="move"){
+      const f=Math.min(t/MOVE,1),e=f<.5?2*f*f:1-2*(1-f)*(1-f),p=path.getPointAtLength(len*e);
+      token.setAttribute("cx",p.x.toFixed(1));token.setAttribute("cy",p.y.toFixed(1));
+      if(f===1){path.classList.remove("hot");token.setAttribute("opacity",0);visit(next);phase="rest";t=0;}
+    }
+  };
+  requestAnimationFrame(frame);
+});
+</script>
 </head>
 <body>
 <button id="theme-toggle" type="button" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
@@ -259,14 +408,6 @@ addEventListener("DOMContentLoaded",()=>{
     <li>Holcombe Department of Electrical and Computer Engineering</li>
     <li>Ask me about my double major and minor.</li>
     <li>Please don't ask me about my thinning hair.</li>
-  </ul>
-
-  <h3>Academic Stats:</h3>
-  <ul>
-    <li>~3.9 GPA</li>
-    <li>Current Standing: Senior</li>
-    <li>Dean's List: SP23, SP24, S25, F26</li>
-    <li>President's List: F23, F24, F25</li>
   </ul>
 
   <h2>My Activities</h2>
@@ -428,6 +569,27 @@ addEventListener("DOMContentLoaded",()=>{
       </div>
     </article>
 
+    <article class="project featured" data-repo="jacobrdaniel/marko">
+      <div class="project-visual markov-visual" aria-hidden="true">
+        <svg class="markov" viewBox="0 0 280 260" width="280" height="260"></svg>
+      </div>
+      <div class="project-body">
+        <div class="project-head">
+          <img src="logos/python.svg" alt="" width="28" height="28">
+          <h3><a href="https://github.com/jacobrdaniel/marko">marko</a></h3>
+          <span class="status">In development</span>
+        </div>
+        <p class="project-desc">A library for the simulation, visualization and analysis of discrete-time Markov chains (DTMCs): random processes that move between a set of states, where each step depends only on the current state. The project has just started, and code is on its way.</p>
+        <ul class="tags">
+          <li>Markov Chains</li><li>Stochastic Processes</li><li>Simulation</li><li>Visualization</li><li>Probability</li>
+        </ul>
+        <div class="project-foot">
+          <a class="project-link" href="https://github.com/jacobrdaniel/marko"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>View on GitHub</a>
+          <span class="project-meta" hidden></span>
+        </div>
+        <div class="lang-bar" hidden></div>
+      </div>
+    </article>
     <!-- Collapsible group: put related project cards inside .pg-body -->
     <details class="proj-group">
       <summary>
@@ -496,12 +658,6 @@ addEventListener("DOMContentLoaded",()=>{
       </div>
     </details>
 
-    <article class="project placeholder">
-      <div class="project-body">
-        <h3>More projects coming soon</h3>
-        <p class="project-desc">Robotics, photonics simulations and ML research work will be added here.</p>
-      </div>
-    </article>
 
   </div>
 </section>
@@ -528,9 +684,29 @@ addEventListener("DOMContentLoaded",()=>{
             <span class="doc-meta">Paper · Month 2026</span>
             <p class="doc-summary">One- to three-sentence summary of the document.</p>
           </div>
-          <a class="project-link" href="docs/FILENAME.pdf" target="_blank" rel="noopener">View PDF</a>
+          <div class="doc-actions">
+            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-FILENAME">Preview</button>
+            <a class="project-link" href="docs/FILENAME.pdf" target="_blank" rel="noopener">View PDF</a>
+          </div>
+          <div class="preview" id="preview-FILENAME" data-src="docs/previews/FILENAME/" data-count="PAGES" data-size="WIDTHxHEIGHT" hidden></div>
         </li>
+
+          The preview images come from tools/render-previews.sh docs/FILENAME.pdf, which also prints the
+          data-count and data-size values. Run it again whenever a PDF changes. For slides, add data-label="Slide".
         -->
+        <li class="doc">
+          <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          <div class="doc-text">
+            <span class="doc-title">Proposed Algorithm for Robust Distributed Bayesian Learning</span>
+            <span class="doc-meta">Slides · 43 slides · December 2026</span>
+            <p class="doc-summary">A talk presenting the proposed algorithm. It covers background on Bayesian learning, conjugate priors and the Byzantine generals problem; the five steps of the algorithm (a local Bayesian update, encoding the posterior in a shifted Legendre basis, a 2-means trust filter, exact decoding of neighbors' counts, and fusion); and simulation results. With 30% of clients Byzantine, the estimate is about twice as accurate as learning alone and within 11% of the oracle, without needing an honest majority.</p>
+          </div>
+          <div class="doc-actions">
+            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-slides">Preview</button>
+            <a class="project-link" href="docs/slides.pdf" target="_blank" rel="noopener">View PDF</a>
+          </div>
+          <div class="preview" id="preview-slides" data-src="docs/previews/slides/" data-count="43" data-size="1400x788" data-label="Slide" hidden></div>
+        </li>
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
           <div class="doc-text">
@@ -538,7 +714,11 @@ addEventListener("DOMContentLoaded",()=>{
             <span class="doc-meta">Writeup · 23 pages · December 2026</span>
             <p class="doc-summary">Derives the mean squared error of each client type (local-only, naive, oracle and the proposed trust-filtering algorithm) for Beta-Binomial, Gamma-Poisson and Beta-Geometric learning. Shows that pooling data from honest neighbors is exactly equivalent to observing proportionally more rounds alone, that naive pooling leaves a persistent bias from Byzantine neighbors, and that the proposed algorithm converges to the oracle, with each result checked against simulations on path, cycle, 6-regular and complete graphs.</p>
           </div>
-          <a class="project-link" href="docs/mse_analysis_expanded.pdf" target="_blank" rel="noopener">View PDF</a>
+          <div class="doc-actions">
+            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-mse_analysis_expanded">Preview</button>
+            <a class="project-link" href="docs/mse_analysis_expanded.pdf" target="_blank" rel="noopener">View PDF</a>
+          </div>
+          <div class="preview" id="preview-mse_analysis_expanded" data-src="docs/previews/mse_analysis_expanded/" data-count="23" data-size="990x1400" hidden></div>
         </li>
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
@@ -547,7 +727,11 @@ addEventListener("DOMContentLoaded",()=>{
             <span class="doc-meta">Writeup · 5 pages · December 2026</span>
             <p class="doc-summary">Relaxes the noiseless-channel assumption by adding Gaussian noise to the message vectors clients exchange. Derives how noise corrupts the decoded statistics, showing it creates an MSE floor that eventually makes cooperation worse than learning alone, and that a minimum-distance decoder using every coefficient delays that point about 139-fold. The trust filter itself stays reliable until the noise is very large.</p>
           </div>
-          <a class="project-link" href="docs/awgn_analysis.pdf" target="_blank" rel="noopener">View PDF</a>
+          <div class="doc-actions">
+            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-awgn_analysis">Preview</button>
+            <a class="project-link" href="docs/awgn_analysis.pdf" target="_blank" rel="noopener">View PDF</a>
+          </div>
+          <div class="preview" id="preview-awgn_analysis" data-src="docs/previews/awgn_analysis/" data-count="5" data-size="990x1400" hidden></div>
         </li>
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
@@ -556,7 +740,11 @@ addEventListener("DOMContentLoaded",()=>{
             <span class="doc-meta">Writeup · 18 pages · December 2026</span>
             <p class="doc-summary">Models communication links as random, so each client reaches only some of its neighbors in a given round. Derives the MSE of each client type under this time-varying graph, with and without equal link probabilities, and shows that the proposed algorithm no longer matches the oracle: its MSE settles about 1.3 to 1.5 times higher when links are unreliable, in agreement with simulations.</p>
           </div>
-          <a class="project-link" href="docs/time-variant-analysis.pdf" target="_blank" rel="noopener">View PDF</a>
+          <div class="doc-actions">
+            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-time-variant-analysis">Preview</button>
+            <a class="project-link" href="docs/time-variant-analysis.pdf" target="_blank" rel="noopener">View PDF</a>
+          </div>
+          <div class="preview" id="preview-time-variant-analysis" data-src="docs/previews/time-variant-analysis/" data-count="18" data-size="990x1400" hidden></div>
         </li>
       </ul>
     </section>
