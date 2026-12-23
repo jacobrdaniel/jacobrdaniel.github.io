@@ -29,7 +29,7 @@ a:hover{color:var(--accent)}
 .org{display:inline-flex;margin-right:14px}
 .org:hover{opacity:.8}
 .org img{width:52px;height:52px;object-fit:contain}
-.stack{list-style:none;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:0;padding:0}
+.stack{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,40px);justify-content:space-between;gap:12px 6px;margin:0;padding:0}
 .stack img{display:block;width:40px;height:40px;object-fit:contain}
 .facts{list-style:none;padding:16px 0 0;margin:16px 0 0;border-top:1px solid var(--line);font-size:18px}
 .facts li{display:flex;align-items:center;gap:10px;margin-bottom:10px}
@@ -104,6 +104,21 @@ a:hover{color:var(--accent)}
 @media(prefers-reduced-motion:reduce){.proj-group::details-content{transition:none}}
 .project.placeholder{border-style:dashed;justify-content:center}
 .project.placeholder:hover{transform:none;box-shadow:none}
+.docs{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:18px 20px}
+.docs-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.card .docs-head h3{margin:0;font-size:20px}
+.docs-sub{font-size:14px;color:var(--faint)}
+.card .doc-list{list-style:none;margin:0;padding:0;font-size:inherit}
+.card .doc{display:flex;align-items:center;gap:14px;margin:0;padding:14px 0}
+.doc+.doc{border-top:1px solid var(--line)}
+.doc-icon{flex:none;width:30px;height:30px}
+.doc-icon path{fill:none !important;stroke:var(--faint);stroke-width:1.6;stroke-linejoin:round}
+.doc-text{display:flex;flex-direction:column;min-width:0;flex:1}
+.doc-title{font-weight:600}
+.doc-meta{font-size:14px;color:var(--faint)}
+.doc .project-link{flex:none}
+.doc-empty .doc-title{font-weight:500;color:var(--faint)}
+.doc-empty .doc-icon path{stroke-dasharray:3 2.5}
 
 /* Animated x/y/z axes for the BMI270 card (an IMU measures motion along these axes). */
 .project-visual{flex:0 0 280px;display:grid;place-items:center;min-height:260px;border-right:1px solid var(--line);perspective:700px;background:radial-gradient(var(--line) 1px,transparent 1.2px) center/18px 18px}
@@ -195,6 +210,10 @@ a:hover{color:var(--accent)}
 .pages a[aria-current="page"]{border-bottom-color:var(--fg)}
 body{font-size:17px}
 .card{padding:22px 20px 12px}
+.docs{padding:14px 16px}
+.card .doc{flex-wrap:wrap}
+.doc-text{flex-basis:calc(100% - 44px)}
+.doc .project-link{margin-left:44px}
 .card h2{font-size:26px}
 .card ul{font-size:17px}
 .card h3{font-size:18px}
