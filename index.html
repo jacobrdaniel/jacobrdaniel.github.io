@@ -396,6 +396,8 @@ addEventListener("DOMContentLoaded",()=>{
       <li><img src="logos/julia.svg" alt="Julia" title="Julia" width="40" height="40"></li>
       <li><img src="logos/octave.svg" alt="GNU Octave" title="GNU Octave" width="40" height="40"></li>
       <li><img src="logos/haskell.svg" alt="Haskell" title="Haskell" width="40" height="40"></li>
+      <li><img src="logos/latex.svg" alt="LaTeX" title="LaTeX" width="40" height="40"></li>
+      <li><img src="logos/typst.svg" alt="Typst" title="Typst" width="40" height="40"></li>
     </ul>
   </section>
 </aside>
@@ -744,6 +746,19 @@ addEventListener("DOMContentLoaded",()=>{
             <a class="project-link" href="docs/time-variant-analysis.pdf" target="_blank" rel="noopener">View PDF</a>
           </div>
           <div class="preview" id="preview-time-variant-analysis" data-src="docs/previews/time-variant-analysis/" data-count="16" data-size="990x1400" hidden></div>
+        </li>
+        <li class="doc">
+          <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          <div class="doc-text">
+            <span class="doc-title">Gamma–Poisson Learning over Time-Varying Graphs</span>
+            <span class="doc-meta">Writeup · 12 pages · December 2026</span>
+            <p class="doc-summary">Carries the time-varying graph analysis over to Gamma–Poisson learning, where clients observe event counts and hold Gamma posteriors. Derives the MSE of each client type when links fail at random, and checks it against 5,000 simulated runs: the proposed algorithm's MSE settles about 1.26 to 1.48 times the oracle's, with the largest gap near a link probability of 0.45, while staying below the MSE of learning alone.</p>
+          </div>
+          <div class="doc-actions">
+            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-gamma-poisson-analysis">Preview</button>
+            <a class="project-link" href="docs/gamma-poisson-analysis.pdf" target="_blank" rel="noopener">View PDF</a>
+          </div>
+          <div class="preview" id="preview-gamma-poisson-analysis" data-src="docs/previews/gamma-poisson-analysis/" data-count="12" data-size="990x1400" hidden></div>
         </li>
       </ul>
     </section>
