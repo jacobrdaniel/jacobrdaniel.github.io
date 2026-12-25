@@ -575,6 +575,7 @@ addEventListener("DOMContentLoaded",()=>{
   <nav class="pages" aria-label="Pages">
     <a href="#about" data-page="about">About</a>
     <a href="#academics" data-page="academics">Academics</a>
+    <a href="#notes" data-page="notes">Jacob's Notes</a>
     <a href="#projects" data-page="projects">Projects</a>
     <a href="#research" data-page="research">Research</a>
   </nav>
@@ -736,6 +737,28 @@ addEventListener("DOMContentLoaded",()=>{
     </ul>
   </details>
 
+</section>
+
+<section class="page" id="page-notes" hidden>
+  <h2>Jacob's Notes</h2>
+  <div class="projects">
+    <section class="docs" aria-labelledby="notes-title">
+      <div class="docs-head">
+        <h3 id="notes-title">Notes</h3>
+      </div>
+      <ul class="doc-list">
+        <!-- Add a note with the same <li class="doc"> block as on the Research page: Preview and View PDF for a PDF in
+             docs/, or a "Read" link for a Typst article built into this file (see tools/build-articles.py).
+             Delete the "No notes yet" entry below once the first note is in. -->
+        <li class="doc doc-empty">
+          <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          <div class="doc-text">
+            <span class="doc-title">No notes yet</span>
+          </div>
+        </li>
+      </ul>
+    </section>
+  </div>
 </section>
 
 <section class="page" id="page-projects" hidden>
