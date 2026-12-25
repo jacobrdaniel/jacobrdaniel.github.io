@@ -71,23 +71,13 @@ $
   p lambda^2 - lambda + q &= 0 \
   therefore lambda_(1,2) &= (1 plus.minus sqrt(1 - 4 p q))/(2 p).
 $
+Note that
+$
+  1 - 4 p q &= 1 - (p+q)^2 + (p-q)^2 \
+  &= 1 - (1-r)^2 + (p-q)^2 \
+  &= r(2 - r) + (p-q)^2  > 0 \
+  therefore  & lambda_1, lambda_2 "are real and distinct."
+$
 
-// PUT NOTE HERE ABOUT ROOTS BEING REAL AND DISTINCT LATER
-// ALSO STATE THAT IT IS C_1 LAMBDA_1 + C_2 LAMBDA_2
-
-#pagebreak()
-Next, we solve for the particular solution of the difference equation by assuming the form of  $mu^((p))_(x) = K$. Then,
-we are left with the equation
-$
-  p K - K + q K &= -(1 + r mu_0) \
-  K &= 1/r + a_0 \
-  therefore mu^((p))_(x) &= a_0 + 1/r.
-$
-Combining the homogeneous and particular solutions of the difference equations yields
-$
-  mu_x = C_1 lambda^(x)_(1) + C_2 lambda^(x)_2 + 1/r + mu_(0).
-$
-Next, using the boundary conditions and the values of $lambda_(1,2)$, we can find the particular values for the coefficients.
-Firstly, consider 
-
-#lorem(100)
+Next, we solve for the particular solution of the difference equation (and the problem overall) under various
+cases regarding the values of $x$ and $y$ in relation to one another.
