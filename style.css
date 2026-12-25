@@ -345,6 +345,36 @@ html.page-nav::view-transition-new(card){animation:page-in .3s ease-out .1s both
 .article-body math{font-family:"STIX Two Math",math;font-size:1.08em}
 .article-body .math-block{margin:14px 0 18px;padding:2px 0;overflow-x:auto;overflow-y:hidden}
 .article-body .math-block math{white-space:nowrap}
+.card .article-body h4{margin:26px 0 8px;font-size:19px}
+.card .article-body h5{margin:20px 0 6px;font-size:17px;font-weight:600}
+/* Numbered display equations: the number sits at the right margin; links to it land with some room above. */
+.article-body .equation{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;margin:14px 0 18px;scroll-margin-top:30vh;border-radius:8px;transition:background-color .6s}
+.article-body .equation .math-block{margin:0}
+.article-body .eq-num{color:var(--faint);font-family:"STIX Two Math",math;font-size:1.02em;font-variant-numeric:tabular-nums}
+.article-body .equation:target{background:color-mix(in srgb,var(--fg) 7%,transparent)}
+.article-body a[href^="#"]{text-decoration-color:var(--faint)}
+
+/* "Liquid glass" for article pages: a slow field of colored light behind the page, seen through a frosted card
+   with a bright rim. The light field fades in only while an article page is shown; elsewhere it is invisible and paused. */
+:root{--glass-a:rgba(70,110,255,.5);--glass-b:rgba(160,80,255,.4);--glass-c:rgba(0,190,170,.34);--glass-d:rgba(255,100,150,.28);
+  --glass-fill:rgba(255,255,255,.06);--glass-fill-2:rgba(255,255,255,.015);--glass-edge:rgba(255,255,255,.16);--glass-rim:rgba(255,255,255,.55);--glass-shadow:rgba(0,0,0,.65)}
+:root[data-theme="light"]{--glass-a:rgba(90,140,255,.42);--glass-b:rgba(180,120,255,.34);--glass-c:rgba(40,200,180,.32);--glass-d:rgba(255,140,170,.3);
+  --glass-fill:rgba(255,255,255,.55);--glass-fill-2:rgba(255,255,255,.30);--glass-edge:rgba(255,255,255,.85);--glass-rim:rgba(255,255,255,1);--glass-shadow:rgba(40,60,120,.22)}
+body::before{content:"";position:fixed;inset:-15%;z-index:-1;pointer-events:none;opacity:0;transition:opacity .8s ease;
+  background:radial-gradient(36% 40% at 24% 30%,var(--glass-a),transparent 70%),radial-gradient(32% 38% at 76% 20%,var(--glass-b),transparent 70%),
+    radial-gradient(40% 44% at 66% 76%,var(--glass-c),transparent 70%),radial-gradient(30% 34% at 20% 80%,var(--glass-d),transparent 70%);
+  animation:glass-drift 30s ease-in-out infinite alternate paused}
+body:has(.page.article:not([hidden]))::before{opacity:1;animation-play-state:running}
+@keyframes glass-drift{0%{transform:translate(0,0) rotate(0) scale(1)}50%{transform:translate(4%,-3%) rotate(8deg) scale(1.08)}100%{transform:translate(-3%,4%) rotate(-6deg) scale(1.02)}}
+main.card:has(.page.article:not([hidden])){position:relative;border-radius:20px;border-color:var(--glass-edge);
+  background:linear-gradient(140deg,var(--glass-fill),var(--glass-fill-2) 45%,var(--glass-fill));
+  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:inset 0 1px 0 var(--glass-edge),inset 0 -1px 0 rgba(255,255,255,.05),0 30px 70px -28px var(--glass-shadow)}
+/* Specular rim: a 1px gradient ring, brightest at the top-left corner where the light catches the glass. */
+main.card:has(.page.article:not([hidden]))::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(135deg,var(--glass-rim),transparent 30%,transparent 70%,var(--glass-edge));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+@media(prefers-reduced-motion:reduce){body::before{animation:none;transition:none}}
 /* MathML layout rules from Typst's HTML export. */
 mtable.right-align mtd,mtable mtd.right-align,mtable.left-align mtd.right-align,mtable.aligned mtd:nth-child(odd){justify-items: end;text-align: right;}
 mtable.cases mtd,mtable.left-align mtd,mtable mtd.left-align,mtable.aligned mtd:nth-child(even),math:is(:not([display])) > mtable.multiline-equation mtd{justify-items: start;text-align: left;}
