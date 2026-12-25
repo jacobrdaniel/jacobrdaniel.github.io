@@ -16,7 +16,7 @@ document.write('<link rel="stylesheet" id="hljs-light" href="'+HLJS+'github.min.
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=38">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -320,8 +320,10 @@ addEventListener("DOMContentLoaded",()=>{
 });
 </script>
 <script>
-// Christmas lights: a string of bulbs around the portrait, each flickering on its own timing, from December 1 to January 6.
-// The wire dips slightly between bulbs; bulbs hang outward. The SVG uses the portrait's box as 0..100, so the photo's edge is radius 50.
+// Christmas wreath: an evergreen wreath frames the portrait from December 1 to January 6, with a string of lights woven
+// through it (each bulb flickering on its own timing), clusters of berries and a red bow at the bottom.
+// The SVG uses the photo's box as 0..100, so the photo's edge is radius 50; the wreath ring is centered on radius R.
+// The greenery comes from a seeded random generator, so it looks the same on every visit.
 addEventListener("DOMContentLoaded",()=>{
   const now=new Date(),m=now.getMonth();
   if(!(m===11||(m===0&&now.getDate()<=6)))return;
@@ -329,34 +331,242 @@ addEventListener("DOMContentLoaded",()=>{
   if(!wrap)return;
   const NS="http://www.w3.org/2000/svg";
   const make=(tag,attrs,parent)=>{const el=document.createElementNS(NS,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);parent.append(el);return el;};
-  const svg=make("svg",{class:"lights",viewBox:"0 0 100 100","aria-hidden":"true"},wrap);
-  const COLORS=["#ff4747","#33d17a","#ffc928","#4aa3ff"],N=18,R=51,DIP=2.4;
+  let seed=1225;
+  const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+  const rr=(a,b)=>a+rnd()*(b-a);
+  const f=v=>v.toFixed(2);
+  const R=52.5,BOW=Math.PI/2;
+  const at=(a,r)=>[50+r*Math.cos(a),50+r*Math.sin(a)];
+  wrap.classList.add("wreathed");
+  const svg=make("svg",{class:"wreath",viewBox:"0 0 100 100","aria-hidden":"true"},wrap);
+  const COLORS=["#ff4747","#33d17a","#ffc928","#4aa3ff"];
   const defs=make("defs",{},svg);
   COLORS.forEach((c,i)=>{
     const g=make("radialGradient",{id:"light-glow-"+i},defs);
     make("stop",{offset:"0","stop-color":c,"stop-opacity":".75"},g);
     make("stop",{offset:"1","stop-color":c,"stop-opacity":"0"},g);
   });
-  const at=(a,r)=>[50+r*Math.cos(a),50+r*Math.sin(a)];
-  const f=v=>v.toFixed(2);
-  // Wire: a scallop between each pair of neighboring bulbs.
+  // Greenery: sprigs laid clockwise around the ring, as on a real wreath frame. Each sprig is a run of needle pairs
+  // angled toward its tip; all needles of one shade go into a single path. Three layers, dark at the back.
+  const LAYERS=[[["#0c2d1b","#123c24"],140],[["#1a5733","#21653c"],125],[["#2c7a46","#3a8d53"],70]];
+  const sprigs=(shades,count)=>{
+    const d=shades.map(()=>"");
+    for(let k=0;k<count;k++){
+      const a=(k+rnd())/count*2*Math.PI,off=rr(-5,5),r0=R+off;
+      let [x,y]=at(a,r0);
+      // Tangent (clockwise), tilted toward the edge the sprig sits on so the rim looks ragged.
+      let dir=a+Math.PI/2+Math.sign(off)*rr(0,.45)+rr(-.15,.15);
+      const L=rr(6,9.5),bend=rr(-.05,.05);
+      for(let t=0;t<L;t+=.42){
+        const len=2.8-1.2*t/L;
+        for(const s of[-1,1]){
+          const na=dir+s*rr(.6,.95),i=Math.floor(rnd()*shades.length);
+          d[i]+=`M${f(x)} ${f(y)}l${f(len*Math.cos(na))} ${f(len*Math.sin(na))}`;
+        }
+        x+=.42*Math.cos(dir);y+=.42*Math.sin(dir);dir+=bend;
+      }
+    }
+    shades.forEach((c,i)=>make("path",{class:"needles",d:d[i],stroke:c},svg));
+  };
+  make("circle",{class:"base",cx:50,cy:50,r:R},svg);
+  sprigs(...LAYERS[0]);
+  // Lights: bulbs alternate between the inner and outer part of the ring and point outward, leaving room for the bow.
+  const N=16,GAP=.42,bulbs=[];
+  for(let i=0;i<N;i++){
+    const a=BOW+GAP+(i+.5)/N*(2*Math.PI-2*GAP);
+    bulbs.push({a,r:R+(i%2?2.8:-1.6),tilt:rr(-.45,.45),c:i%COLORS.length});
+  }
+  // Wire: runs from socket to socket, sagging a little; the middle and front greenery partly hide it.
   let d="";
-  for(let i=0;i<N;i++){
-    const a=i/N*2*Math.PI-Math.PI/2,b=(i+1)/N*2*Math.PI-Math.PI/2;
-    const [x0,y0]=at(a,R),[cx,cy]=at((a+b)/2,R-DIP),[x1,y1]=at(b,R);
-    d+=(i?"":`M${f(x0)},${f(y0)}`)+`Q${f(cx)},${f(cy)} ${f(x1)},${f(y1)}`;
-  }
+  bulbs.forEach((b,i)=>{
+    const [x,y]=at(b.a,b.r);
+    if(!i){d=`M${f(x)},${f(y)}`;return;}
+    const p=bulbs[i-1],[cx,cy]=at((p.a+b.a)/2,(p.r+b.r)/2+(i%2?1.5:-1.5));
+    d+=`Q${f(cx)},${f(cy)} ${f(x)},${f(y)}`;
+  });
   make("path",{class:"wire",d},svg);
-  for(let i=0;i<N;i++){
-    const a=i/N*2*Math.PI-Math.PI/2,[x,y]=at(a,R),c=i%COLORS.length;
-    // Local frame: +y points away from the photo.
-    const g=make("g",{class:"bulb",transform:`translate(${f(x)},${f(y)}) rotate(${f(a*180/Math.PI-90)})`,
-      style:`--d:${(2.2+Math.random()*3).toFixed(2)}s;--dl:-${(Math.random()*5).toFixed(2)}s`},svg);
-    make("circle",{class:"glow",cx:0,cy:3.6,r:5.2,fill:`url(#light-glow-${c})`},g);
-    make("rect",{class:"socket",x:-.9,y:-.2,width:1.8,height:1.7,rx:.3},g);
-    make("ellipse",{class:"glass",cx:0,cy:3.5,rx:1.45,ry:2.15,fill:COLORS[c]},g);
-    make("ellipse",{class:"shine",cx:-.45,cy:2.9,rx:.35,ry:.7},g);
+  sprigs(...LAYERS[1]);
+  // Berries: clusters of three, away from the bow.
+  for(let k=0;k<10;k++){
+    const a=BOW+.5+(k+rr(.2,.8))/10*(2*Math.PI-1),[x,y]=at(a,R+rr(-2.5,2.5)),g=make("g",{class:"berries"},svg);
+    for(let j=0;j<3;j++){
+      const ba=j*2.09+rr(0,6.28),bx=x+1.1*Math.cos(ba),by=y+1.1*Math.sin(ba);
+      make("circle",{class:"berry",cx:f(bx),cy:f(by),r:1.05},g);
+      make("circle",{class:"berry-shine",cx:f(bx-.35),cy:f(by-.35),r:.3},g);
+    }
   }
+  sprigs(...LAYERS[2]);
+  for(const b of bulbs){
+    const [x,y]=at(b.a,b.r);
+    // Local frame: +y points away from the photo.
+    const g=make("g",{class:"bulb",transform:`translate(${f(x)},${f(y)}) rotate(${f((b.a+b.tilt)*180/Math.PI-90)})`,
+      style:`--d:${(2.2+Math.random()*3).toFixed(2)}s;--dl:-${(Math.random()*5).toFixed(2)}s`},svg);
+    make("circle",{class:"glow",cx:0,cy:3.4,r:5,fill:`url(#light-glow-${b.c})`},g);
+    make("rect",{class:"socket",x:-.85,y:-.2,width:1.7,height:1.6,rx:.3},g);
+    make("ellipse",{class:"glass",cx:0,cy:3.3,rx:1.35,ry:2,fill:COLORS[b.c]},g);
+    make("ellipse",{class:"shine",cx:-.42,cy:2.75,rx:.33,ry:.65},g);
+  }
+  // Bow, tied at the bottom of the wreath.
+  const [bx,by]=at(BOW,R);
+  const bow=make("g",{class:"bow",transform:`translate(${bx},${f(by-1)}) scale(1.2)`},svg);
+  for(const s of[-1,1]){
+    const p=(...v)=>v.map((n,i)=>i%2?n:s*n).join(" ");
+    make("path",{class:"tail",d:`M${p(-.6,.6)}C${p(-1.8,4,-3.2,7,-5,10.5)}L${p(-2.6,9.7)}L${p(-1.6,12)}C${p(-.4,8,.2,4,.9,.8)}Z`},bow);
+    make("path",{class:"loop",d:`M0 0C${p(-3.5,-6.5,-11,-6.8,-10.4,-1.4)}C${p(-9.9,2.8,-4.2,2.6,0,0)}Z`},bow);
+    make("path",{class:"loop-in",d:`M0 0C${p(-2.8,-3.6,-7.4,-4.2,-7.9,-1.6)}C${p(-6.2,.4,-3.2,.8,0,0)}Z`},bow);
+    make("path",{class:"bow-shine",d:`M${p(-3,-3.4)}C${p(-5.5,-5,-8.5,-4.6,-9.4,-2.6)}`},bow);
+  }
+  make("rect",{class:"knot",x:-1.9,y:-2,width:3.8,height:3.9,rx:1.3},bow);
+});
+</script>
+<script>
+// Academics page. Achievements: each time the stats come into view (including when the page is opened) the numbers count
+// up from zero while CSS fills the GPA ring, pops in the stars and draws the check; class "go" starts it.
+// Coursework: the filter (a segmented control) or a program card shows one area's chips; the chips that stay glide to
+// their new places (FLIP) and the ones that appear scale in.
+addEventListener("DOMContentLoaded",()=>{
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stats=document.querySelector(".stats");
+  if(stats){
+    const nums=[...stats.querySelectorAll("[data-count]")];
+    const count=el=>{
+      const end=+el.dataset.count,dec=+(el.dataset.decimals||0),suf=el.dataset.suffix||"",t0=performance.now(),T=1300;
+      const step=t=>{
+        const k=Math.min(1,(t-t0)/T),v=end*(1-Math.pow(1-k,3));
+        el.textContent=v.toFixed(dec)+suf;
+        if(k<1)requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    new IntersectionObserver(([e])=>{
+      stats.classList.toggle("go",e.isIntersecting);
+      if(e.isIntersecting&&!still)nums.forEach(count);
+    },{threshold:.4}).observe(stats);
+  }
+  const filter=document.querySelector(".course-filter"),list=document.querySelector(".courses");
+  if(!filter||!list)return;
+  const chips=[...list.children],tabs=[...filter.querySelectorAll("button")],programs=[...document.querySelectorAll(".program[data-area]")];
+  const total=a=>a==="all"?chips.length:chips.filter(c=>c.dataset.area===a).length;
+  for(const b of tabs)b.querySelector(".n").textContent=total(b.dataset.area);
+  for(const p of programs)p.querySelector(".prog-cta").textContent=total(p.dataset.area)+" subjects";
+  // The sliding highlight follows the pressed tab; it is placed again when the control changes size (fonts loading,
+  // the page being shown, narrow screens).
+  const ind=filter.querySelector(".seg-ind");
+  const place=()=>{
+    const b=filter.querySelector('[aria-pressed="true"]');
+    ind.style.setProperty("--x",b.offsetLeft+"px");ind.style.setProperty("--w",b.offsetWidth+"px");
+    ind.style.setProperty("--c",b.dataset.area==="all"?"var(--fg)":getComputedStyle(b).getPropertyValue("--c"));
+  };
+  new ResizeObserver(()=>{ind.classList.add("instant");place();requestAnimationFrame(()=>ind.classList.remove("instant"));}).observe(filter);
+  // Show one area's chips ("all" for every chip); the tabs and the program cards both mark the area that is shown.
+  let current="all";
+  const setArea=area=>{
+    if(area===current)return;
+    current=area;
+    for(const b of [...tabs,...programs])b.setAttribute("aria-pressed",b.dataset.area===area);
+    place();
+    const before=new Map(chips.filter(c=>!c.hidden).map(c=>[c,c.getBoundingClientRect()]));
+    for(const c of chips)c.hidden=!(area==="all"||c.dataset.area===area);
+    if(still)return;
+    let i=0;
+    for(const c of chips){
+      if(c.hidden)continue;
+      const was=before.get(c),now=c.getBoundingClientRect();
+      if(was)c.animate([{transform:`translate(${was.left-now.left}px,${was.top-now.top}px)`},{transform:"none"}],{duration:450,easing:"cubic-bezier(.3,1.3,.5,1)"});
+      else c.animate([{opacity:0,transform:"scale(.6)"},{opacity:1,transform:"none"}],{duration:350,delay:i++*25,easing:"cubic-bezier(.3,1.5,.5,1)",fill:"backwards"});
+    }
+  };
+  filter.addEventListener("click",e=>{const b=e.target.closest("button");if(b)setArea(b.dataset.area);});
+  // A program card shows its courses, or all of them if it is already selected. If the coursework is below the
+  // bottom of the window (on a phone, say), the page scrolls down to it.
+  for(const p of programs)p.addEventListener("click",()=>{
+    setArea(current===p.dataset.area?"all":p.dataset.area);
+    if(filter.getBoundingClientRect().top>innerHeight-160)filter.scrollIntoView({block:"start"});
+  });
+});
+</script>
+<script>
+// My Stack: the logos pop in one after another on load and hop on hover (style.css). Clicking one opens a small terminal
+// under the grid that types out a "Hello, world!" in that language: a REPL line, or a line of source and the shell command
+// that runs it, then the output. A notch on the terminal points at the logo that was clicked.
+// Each line is [prompt, text, kind]: kind "in" is typed, "src" is typed faster (source code), "out" appears at once.
+addEventListener("DOMContentLoaded",()=>{
+  const term=document.getElementById("stack-term");
+  if(!term)return;
+  const HELLO={
+    python:["Python REPL",[[">>> ",'print("Hello, world!")',"in"],["","Hello, world!","out"],[">>> "]]],
+    r:["R console",[["> ",'print("Hello, world!")',"in"],["",'[1] "Hello, world!"',"out"],["> "]]],
+    matlab:["MATLAB",[[">> ","disp('Hello, world!')","in"],["","Hello, world!","out"],[">> "]]],
+    c:["hello.c",[["",'printf("Hello, world!\\n");',"src"],["$ ","cc hello.c && ./a.out","in"],["","Hello, world!","out"],["$ "]]],
+    cpp:["hello.cpp",[["",'std::cout << "Hello, world!\\n";',"src"],["$ ","g++ hello.cpp && ./a.out","in"],["","Hello, world!","out"],["$ "]]],
+    gnu:["bash",[["$ ",'echo "Hello, world!"',"in"],["","Hello, world!","out"],["$ "]]],
+    asm:["hello.s (x86-64 Linux)",[["","mov rax, 1      ; write(","src"],["","mov rdi, 1      ;   stdout,","src"],["","lea rsi, [msg]  ;   msg,","src"],
+      ["","mov rdx, 14     ;   14 bytes)","src"],["","syscall","src"],["$ ","./hello","in"],["","Hello, world!","out"],["$ "]]],
+    fortran:["hello.f90",[["",'print *, "Hello, world!"',"src"],["$ ","gfortran hello.f90 && ./a.out","in"],["",' Hello, world!',"out"],["$ "]]],
+    julia:["Julia REPL",[["julia> ",'println("Hello, world!")',"in"],["","Hello, world!","out"],["julia> "]]],
+    octave:["GNU Octave",[[">> ",'printf("Hello, world!\\n")',"in"],["","Hello, world!","out"],[">> "]]],
+    haskell:["GHCi",[["ghci> ",'putStrLn "Hello, world!"',"in"],["","Hello, world!","out"],["ghci> "]]],
+    typst:["hello.typ",[["","Hello, *world*!","src"],["$ ","typst compile hello.typ","in"],["","Hello, <b>world</b>!","html"],["$ "]]],
+  };
+  const stack=term.previousElementSibling,body=term.querySelector(".term-body"),title=term.querySelector(".term-title");
+  const live=term.querySelector(".vh"),hint=document.querySelector(".stack-hint");
+  const instant=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const wait=ms=>new Promise(r=>setTimeout(r,instant?0:ms));
+  let run=0,open=null;
+  const el=(tag,cls,parent,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;parent.append(e);return e;};
+  // Light highlighting while typing: strings, and assembly comments (a ";" after a space).
+  const type=async(line,text,ms,id)=>{
+    let q="",com=false,span=null,cls=null;
+    for(let i=0;i<text.length;i++){
+      if(id!==run)return false;
+      const ch=text[i];let c="";
+      if(com)c="com";
+      else if(q){c="str";if(ch===q&&text[i-1]!=="\\")q="";}
+      else if(ch==='"'||ch==="'"){q=ch;c="str";}
+      else if(ch===";"&&text[i-1]===" "){com=true;c="com";}
+      if(!span||c!==cls){span=document.createElement("span");span.className=c;line.insertBefore(span,line.querySelector(".cursor"));cls=c;}
+      span.textContent+=ch;
+      if(ch!==" ")await wait(ms);
+    }
+    return true;
+  };
+  const close=()=>{
+    run++;open=null;term.hidden=true;
+    for(const b of stack.querySelectorAll(".lang"))b.setAttribute("aria-expanded","false"),b.classList.remove("on");
+  };
+  const show=async btn=>{
+    const key=btn.dataset.lang,[name,lines]=HELLO[key],id=++run;
+    if(hint)hint.classList.add("used");
+    for(const b of stack.querySelectorAll(".lang"))b.classList.toggle("on",b===btn),b.setAttribute("aria-expanded",b===btn);
+    open=key;term.hidden=false;title.textContent=name;body.textContent="";live.textContent="";
+    // Point the notch at the logo.
+    const sr=stack.getBoundingClientRect(),br=btn.getBoundingClientRect();
+    term.style.setProperty("--x",`${br.left+br.width/2-sr.left}px`);
+    btn.classList.remove("boing");void btn.offsetWidth;btn.classList.add("boing");
+    const cursor=document.createElement("span");cursor.className="cursor";
+    await wait(150);
+    for(const [prompt,text,kind] of lines){
+      if(id!==run)return;
+      const line=el("div","term-line",body);
+      if(prompt)el("span","prompt",line,prompt);
+      if(!text){line.append(cursor);break;}
+      if(kind==="out")el("span","out",line,text);
+      else if(kind==="html")el("span","out",line).innerHTML=text;
+      else{
+        line.append(cursor);
+        if(!await type(line,text,kind==="src"?14:38,id))return;
+        cursor.remove();
+        await wait(kind==="src"?60:260);
+      }
+    }
+    live.textContent=`${btn.title} says: Hello, world!`;
+  };
+  stack.addEventListener("click",e=>{
+    const btn=e.target.closest(".lang");
+    if(btn)btn.dataset.lang===open?close():show(btn);
+  });
+  term.querySelector(".term-close").addEventListener("click",close);
+  addEventListener("keydown",e=>{if(e.key==="Escape"&&open)close();});
 });
 </script>
 <script>
@@ -557,6 +767,8 @@ addEventListener("DOMContentLoaded",()=>{
 </script>
 </head>
 <body>
+<!-- The colored light behind the liquid glass (style.css). -->
+<div class="glow-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <button id="theme-toggle" type="button" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
   <svg class="sun" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
   <svg class="moon" viewBox="0 0 24 24" width="24" height="24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg>
@@ -590,21 +802,26 @@ addEventListener("DOMContentLoaded",()=>{
     <a class="org" href="https://www.nsf.gov" title="National Science Foundation" aria-label="National Science Foundation"><img src="logos/nsf.png" alt="" width="52" height="52"></a>
   </section>
   <section class="orgs">
-    <h2>My Stack</h2>
+    <h2>My Stack <span class="stack-hint">click one to say hi</span></h2>
     <ul class="stack">
-      <li><img src="logos/python.svg" alt="Python" title="Python" width="40" height="40"></li>
-      <li><img src="logos/r.svg" alt="R" title="R" width="40" height="40"></li>
-      <li><img src="logos/matlab.png" alt="MATLAB" title="MATLAB" width="40" height="40"></li>
-      <li><img src="logos/c.svg" alt="C" title="C" width="40" height="40"></li>
-      <li><img src="logos/cpp.svg" alt="C++" title="C++" width="40" height="40"></li>
-      <li><img src="logos/gnu.svg" alt="GNU (UNIX)" title="GNU (UNIX)" width="40" height="40"></li>
-      <li><img src="logos/asm.svg" alt="Assembly" title="Assembly" width="40" height="40"></li>
-      <li><img src="logos/fortran.svg" alt="Fortran" title="Fortran" width="40" height="40"></li>
-      <li><img src="logos/julia.svg" alt="Julia" title="Julia" width="40" height="40"></li>
-      <li><img src="logos/octave.svg" alt="GNU Octave" title="GNU Octave" width="40" height="40"></li>
-      <li><img src="logos/haskell.svg" alt="Haskell" title="Haskell" width="40" height="40"></li>
-      <li><img src="logos/typst.svg" alt="Typst" title="Typst" width="40" height="40"></li>
+      <li><button type="button" class="lang" data-lang="python" title="Python" aria-label="Python: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/python.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="r" title="R" aria-label="R: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/r.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="matlab" title="MATLAB" aria-label="MATLAB: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/matlab.png" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="c" title="C" aria-label="C: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/c.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="cpp" title="C++" aria-label="C++: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/cpp.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="gnu" title="GNU (UNIX)" aria-label="GNU (UNIX): say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/gnu.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="asm" title="Assembly" aria-label="Assembly: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/asm.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="fortran" title="Fortran" aria-label="Fortran: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/fortran.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="julia" title="Julia" aria-label="Julia: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/julia.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="octave" title="GNU Octave" aria-label="GNU Octave: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/octave.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="haskell" title="Haskell" aria-label="Haskell: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/haskell.svg" alt="" width="40" height="40"></button></li>
+      <li><button type="button" class="lang" data-lang="typst" title="Typst" aria-label="Typst: say hello" aria-expanded="false" aria-controls="stack-term"><img src="logos/typst.svg" alt="" width="40" height="40"></button></li>
     </ul>
+    <div class="term" id="stack-term" hidden>
+      <div class="term-bar"><span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title"></span><button type="button" class="term-close" aria-label="Close">&times;</button></div>
+      <pre class="term-body" aria-hidden="true"></pre>
+      <p class="vh" aria-live="polite"></p>
+    </div>
   </section>
 </aside>
 
@@ -669,73 +886,93 @@ addEventListener("DOMContentLoaded",()=>{
   
   <h2>Academics</h2>
   <h3>Programs of Study</h3>
-  <ul>
-    <li>B.S. Computer Engineering</li>
-    <li>B.S. Electrical Engineering</li>
-    <li>Minor in Mathematics</li>
+  <!-- Each program's icon animates gently (style.css); the colors match the coursework filter below. Clicking a program
+       shows only its courses (clicking it again shows all); the "N subjects" counts are filled in by the script. -->
+  <ul class="programs">
+    <li><button type="button" class="program cpe" data-area="cpe" aria-pressed="false" aria-label="B.S. Computer Engineering: show its coursework">
+      <svg class="prog-icon" viewBox="0 0 48 48" aria-hidden="true"><path class="pins" d="M19 14V6M24 14V6M29 14V6M19 34v8M24 34v8M29 34v8M14 19H6M14 24H6M14 29H6M34 19h8M34 24h8M34 29h8"/><path class="pulse" d="M19 14V6M24 14V6M29 14V6M19 34v8M24 34v8M29 34v8M14 19H6M14 24H6M14 29H6M34 19h8M34 24h8M34 29h8"/><rect x="14" y="14" width="20" height="20" rx="3"/><rect class="die" x="19.5" y="19.5" width="9" height="9" rx="1"/></svg>
+      <span class="prog-deg">B.S.</span><span class="prog-name">Computer Engineering</span>
+      <span class="prog-cta"></span>
+    </button></li>
+    <li><button type="button" class="program ee" data-area="ee" aria-pressed="false" aria-label="B.S. Electrical Engineering: show its coursework">
+      <svg class="prog-icon" viewBox="0 0 48 48" aria-hidden="true"><defs><clipPath id="scope-clip"><rect x="5" y="9" width="38" height="30" rx="3"/></clipPath></defs><path class="grid" d="M5 24h38M24 9v30M14.5 9v30M33.5 9v30M5 16.5h38M5 31.5h38"/><g clip-path="url(#scope-clip)"><path class="wave" d="M-12 24q4-11 8 0t8 0q4-11 8 0t8 0q4-11 8 0t8 0q4-11 8 0t8 0q4-11 8 0t8 0"/></g><rect x="5" y="9" width="38" height="30" rx="3"/></svg>
+      <span class="prog-deg">B.S.</span><span class="prog-name">Electrical Engineering</span>
+      <span class="prog-cta"></span>
+    </button></li>
+    <li><button type="button" class="program math" data-area="math" aria-pressed="false" aria-label="Minor in Mathematics: show its coursework">
+      <svg class="prog-icon" viewBox="0 0 48 48" aria-hidden="true"><path class="ghost" d="M24.0 24.0 L26.7 25.8 L29.3 27.5 L31.7 29.3 L34.0 30.9 L36.0 32.5 L37.8 34.0 L39.1 35.4 L40.2 36.6 L40.8 37.8 L41.0 38.7 L40.8 39.5 L40.2 40.2 L39.1 40.6 L37.8 40.9 L36.0 41.0 L34.0 40.9 L31.7 40.6 L29.3 40.2 L26.7 39.5 L24.0 38.7 L21.3 37.8 L18.7 36.6 L16.3 35.4 L14.0 34.0 L12.0 32.5 L10.2 30.9 L8.9 29.3 L7.8 27.5 L7.2 25.8 L7.0 24.0 L7.2 22.2 L7.8 20.5 L8.9 18.7 L10.2 17.1 L12.0 15.5 L14.0 14.0 L16.3 12.6 L18.7 11.4 L21.3 10.2 L24.0 9.3 L26.7 8.5 L29.3 7.8 L31.7 7.4 L34.0 7.1 L36.0 7.0 L37.8 7.1 L39.1 7.4 L40.2 7.8 L40.8 8.5 L41.0 9.3 L40.8 10.2 L40.2 11.4 L39.1 12.6 L37.8 14.0 L36.0 15.5 L34.0 17.1 L31.7 18.7 L29.3 20.5 L26.7 22.2 L24.0 24.0 L21.3 25.8 L18.7 27.5 L16.3 29.3 L14.0 30.9 L12.0 32.5 L10.2 34.0 L8.9 35.4 L7.8 36.6 L7.2 37.8 L7.0 38.7 L7.2 39.5 L7.8 40.2 L8.9 40.6 L10.2 40.9 L12.0 41.0 L14.0 40.9 L16.3 40.6 L18.7 40.2 L21.3 39.5 L24.0 38.7 L26.7 37.8 L29.3 36.6 L31.7 35.4 L34.0 34.0 L36.0 32.5 L37.8 30.9 L39.1 29.3 L40.2 27.5 L40.8 25.8 L41.0 24.0 L40.8 22.2 L40.2 20.5 L39.1 18.7 L37.8 17.1 L36.0 15.5 L34.0 14.0 L31.7 12.6 L29.3 11.4 L26.7 10.2 L24.0 9.3 L21.3 8.5 L18.7 7.8 L16.3 7.4 L14.0 7.1 L12.0 7.0 L10.2 7.1 L8.9 7.4 L7.8 7.8 L7.2 8.5 L7.0 9.3 L7.2 10.2 L7.8 11.4 L8.9 12.6 L10.2 14.0 L12.0 15.5 L14.0 17.1 L16.3 18.7 L18.7 20.5 L21.3 22.2 L24.0 24.0"/><path class="trace" pathLength="100" d="M24.0 24.0 L26.7 25.8 L29.3 27.5 L31.7 29.3 L34.0 30.9 L36.0 32.5 L37.8 34.0 L39.1 35.4 L40.2 36.6 L40.8 37.8 L41.0 38.7 L40.8 39.5 L40.2 40.2 L39.1 40.6 L37.8 40.9 L36.0 41.0 L34.0 40.9 L31.7 40.6 L29.3 40.2 L26.7 39.5 L24.0 38.7 L21.3 37.8 L18.7 36.6 L16.3 35.4 L14.0 34.0 L12.0 32.5 L10.2 30.9 L8.9 29.3 L7.8 27.5 L7.2 25.8 L7.0 24.0 L7.2 22.2 L7.8 20.5 L8.9 18.7 L10.2 17.1 L12.0 15.5 L14.0 14.0 L16.3 12.6 L18.7 11.4 L21.3 10.2 L24.0 9.3 L26.7 8.5 L29.3 7.8 L31.7 7.4 L34.0 7.1 L36.0 7.0 L37.8 7.1 L39.1 7.4 L40.2 7.8 L40.8 8.5 L41.0 9.3 L40.8 10.2 L40.2 11.4 L39.1 12.6 L37.8 14.0 L36.0 15.5 L34.0 17.1 L31.7 18.7 L29.3 20.5 L26.7 22.2 L24.0 24.0 L21.3 25.8 L18.7 27.5 L16.3 29.3 L14.0 30.9 L12.0 32.5 L10.2 34.0 L8.9 35.4 L7.8 36.6 L7.2 37.8 L7.0 38.7 L7.2 39.5 L7.8 40.2 L8.9 40.6 L10.2 40.9 L12.0 41.0 L14.0 40.9 L16.3 40.6 L18.7 40.2 L21.3 39.5 L24.0 38.7 L26.7 37.8 L29.3 36.6 L31.7 35.4 L34.0 34.0 L36.0 32.5 L37.8 30.9 L39.1 29.3 L40.2 27.5 L40.8 25.8 L41.0 24.0 L40.8 22.2 L40.2 20.5 L39.1 18.7 L37.8 17.1 L36.0 15.5 L34.0 14.0 L31.7 12.6 L29.3 11.4 L26.7 10.2 L24.0 9.3 L21.3 8.5 L18.7 7.8 L16.3 7.4 L14.0 7.1 L12.0 7.0 L10.2 7.1 L8.9 7.4 L7.8 7.8 L7.2 8.5 L7.0 9.3 L7.2 10.2 L7.8 11.4 L8.9 12.6 L10.2 14.0 L12.0 15.5 L14.0 17.1 L16.3 18.7 L18.7 20.5 L21.3 22.2 L24.0 24.0"/></svg>
+      <span class="prog-deg">Minor</span><span class="prog-name">Mathematics</span>
+      <span class="prog-cta"></span>
+    </button></li>
   </ul>
-  
 
   <h3>Academic Achievements</h3>
-  <ul>
-    <li>3.90 GPA</li>
-    <li>3x President's List</li>
-    <li>4x Dean's List</li>
-    <li>Made honor roll(s) all semesters</li>
+  <!-- The numbers count up and the ring and stars fill in each time this page is opened (script in index.html). -->
+  <ul class="stats">
+    <li class="stat gpa">
+      <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="fill" cx="60" cy="60" r="52" pathLength="100" style="--p:97.5"/></svg>
+      <span class="stat-num" data-count="3.90" data-decimals="2">3.90</span>
+      <span class="stat-label">GPA <small>out of 4.00</small></span>
+    </li>
+    <li class="stat">
+      <span class="stat-num" data-count="3" data-suffix="×">3×</span>
+      <span class="pips" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="stat-label">President's List</span>
+    </li>
+    <li class="stat">
+      <span class="stat-num" data-count="4" data-suffix="×">4×</span>
+      <span class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="stat-label">Dean's List</span>
+    </li>
+    <li class="stat">
+      <svg class="check" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19"/><path pathLength="100" d="M15 24.5l6 6 12-13"/></svg>
+      <span class="stat-label">Honor roll<br><small>every semester</small></span>
+    </li>
   </ul>
 
   <h3>Relevant Coursework</h3>
-  <details class="honors">
-    <summary>Mathematics Coursework</summary>
-    <ul>
-      <li>Calculus I</li>
-      <li>Calculus II</li>
-      <li>Calculus III</li>
-      <li>Ordinary Differential Equations</li>
-      <li>Linear Algebra</li>
-      <li>Discrete Mathematics</li>
-      <li>Advanced Engineering Mathematics</li>
-      <li>Intro to Stochastic Processes</li>
-      <li>Intro to Proofs</li>
-      <li>Advanced Calculus I</li>
-    </ul>
-  </details>
-
-  <!--<img class="inline-icon" src="logos/python.svg" alt="Python" title="Python">-->
-  <details class="honors">
-    <summary>Computer Engineering Coursework</summary>
-    <ul>
-      <li>Python </li>
-      <li>R</li>
-      <li>C and C++</li>
-      <li>Systems Programming (UNIX)</li>
-      <li>Assembly (AT&T and FASM)</li>
-      <li>Data Structures and Algorithms</li>
-      <li>Programming Systems</li>
-      <li>Operating Systems</li>
-      <li>Microcontrollers</li>
-      <li>Computer Vision</li>
-      <li>MATLAB</li>
-      
-    </ul>
-  </details>
-
-  <details class="honors">
-    <summary>Electrical Engineering Coursework</summary>
-    <ul>
-      <li>Circuits I & II</li>
-      <li>Electronics I & II</li>
-      <li>Electromagnetics I & II</li>
-      <li>Signals & Systems</li>
-      <li>Random Signal Analysis</li>
-      <li>Digital Signal Processing</li>
-      <li>Photonics and Optoelectronics</li>
-      <li>Power Systems Engineering</li>
-      <li>Linear Control Systems</li>
-      <li>Communication Systems Engineering</li>
-      <li>Simulink Systems Modeling</li>
-    </ul>
-  </details>
+  <!-- One list of courses; data-area (math, cpe or ee) sets each chip's color and which filter shows it. The counts are filled in by the script. -->
+  <div class="course-filter" role="group" aria-label="Filter coursework">
+    <span class="seg-ind instant" aria-hidden="true"></span>
+    <button type="button" data-area="all" aria-pressed="true">All<span class="n"></span></button>
+    <button type="button" data-area="math" aria-pressed="false">Math<span class="n"></span></button>
+    <button type="button" data-area="cpe" aria-pressed="false">Computer<span class="n"></span></button>
+    <button type="button" data-area="ee" aria-pressed="false">Electrical<span class="n"></span></button>
+  </div>
+  <ul class="courses">
+    <li data-area="math">Calculus I</li>
+    <li data-area="math">Calculus II</li>
+    <li data-area="math">Calculus III</li>
+    <li data-area="math">Ordinary Differential Equations</li>
+    <li data-area="math">Linear Algebra</li>
+    <li data-area="math">Discrete Mathematics</li>
+    <li data-area="math">Advanced Engineering Mathematics</li>
+    <li data-area="math">Intro to Stochastic Processes</li>
+    <li data-area="math">Intro to Proofs</li>
+    <li data-area="math">Advanced Calculus I</li>
+    <li data-area="cpe">Python</li>
+    <li data-area="cpe">R</li>
+    <li data-area="cpe">C and C++</li>
+    <li data-area="cpe">Systems Programming (UNIX)</li>
+    <li data-area="cpe">Assembly (AT&T and FASM)</li>
+    <li data-area="cpe">Data Structures and Algorithms</li>
+    <li data-area="cpe">Programming Systems</li>
+    <li data-area="cpe">Operating Systems</li>
+    <li data-area="cpe">Microcontrollers</li>
+    <li data-area="cpe">Computer Vision</li>
+    <li data-area="cpe">MATLAB</li>
+    <li data-area="ee">Circuits I & II</li>
+    <li data-area="ee">Electronics I & II</li>
+    <li data-area="ee">Electromagnetics I & II</li>
+    <li data-area="ee">Signals & Systems</li>
+    <li data-area="ee">Random Signal Analysis</li>
+    <li data-area="ee">Digital Signal Processing</li>
+    <li data-area="ee">Photonics and Optoelectronics</li>
+    <li data-area="ee">Power Systems Engineering</li>
+    <li data-area="ee">Linear Control Systems</li>
+    <li data-area="ee">Communication Systems Engineering</li>
+    <li data-area="ee">Simulink Systems Modeling</li>
+  </ul>
 
 </section>
 
