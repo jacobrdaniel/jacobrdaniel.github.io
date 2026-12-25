@@ -16,7 +16,7 @@ document.write('<link rel="stylesheet" id="hljs-light" href="'+HLJS+'github.min.
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=34">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -69,13 +69,14 @@ addEventListener("DOMContentLoaded",()=>{
 </script>
 <script>
 // Sidebar page navigation: each page is a <section id="page-NAME"> in the card, selected by the URL hash.
+// A page with data-parent (such as an article) has no sidebar link of its own and highlights its parent's.
 addEventListener("DOMContentLoaded",()=>{
   const names=[...document.querySelectorAll(".page")].map(el=>el.id.slice(5));
   const current=()=>{const h=location.hash.slice(1);return names.includes(h)?h:names[0];};
   const show=name=>{
     for(const n of names)document.getElementById("page-"+n).hidden=n!==name;
     for(const a of document.querySelectorAll(".pages a")){
-      if(a.dataset.page===name)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+      if(a.dataset.page===(document.getElementById("page-"+name).dataset.parent||name))a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
     }
   };
   show(current());
@@ -965,7 +966,19 @@ addEventListener("DOMContentLoaded",()=>{
       </div>
       <ul class="doc-list">
         <!-- Add documents here with the same <li class="doc"> block as above. For an unfinished one, put
-             <span class="doc-status">Work in progress</span> at the end of its doc-title. -->
+             <span class="doc-status">Work in progress</span> at the end of its doc-title. An article written as a
+             web page (like the one below) has a "Read" link to its page instead of Preview and View PDF. -->
+        <li class="doc">
+          <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          <div class="doc-text">
+            <span class="doc-title">Optimal Resetting of Random Searches on the Integer Lattice <span class="doc-status">Work in progress</span></span>
+            <span class="doc-meta">Article · December 2026</span>
+            <p class="doc-summary">Adds resetting to the random walk on the integers: at every step the walk jumps back to 0 with probability r. Asks whether resetting can speed up the search for a target state, whether there is an optimal reset probability, and how to find it analytically, starting from a difference equation for the expected hitting time. This is an unfinished draft.</p>
+          </div>
+          <div class="doc-actions">
+            <a class="project-link" href="#resetting">Read</a>
+          </div>
+        </li>
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
           <div class="doc-text">
@@ -982,6 +995,47 @@ addEventListener("DOMContentLoaded",()=>{
       </ul>
     </section>
 
+  </div>
+</section>
+
+<section class="page article" id="page-resetting" data-parent="research" hidden>
+  <a class="back-link" href="#research">&larr; Research</a>
+  <h2>Optimal Resetting of Random Searches on the Integer Lattice</h2>
+  <p class="article-meta">Applied Probability · December 2026 <span class="doc-status">Work in progress</span></p>
+  <div class="article-body">
+    <!-- typst-article src="docs/reset.typ" -->
+<h3>1 Introduction</h3>
+<p>Consider a discrete-time Markov chain (DTMC) <math><msub><mrow><mo>{</mo><msub><mi>𝑋</mi><mi>𝑛</mi></msub><mo>}</mo></mrow><mrow><mi>𝑛</mi><mo lspace="0em" rspace="0em">≥</mo><mn>0</mn></mrow></msub></math> which is attempting to perform a random search on the integer lattice (that is, the state space of the chain is <math><mi>𝒮︀</mi><mo>=</mo><mi>ℤ</mi></math>) with the transition probabilities</p>
+<div class="math-block"><math display="block"><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mn>0</mn></mrow><mo>)</mo></mrow><mo>=</mo><mi>𝑟</mi><mspace width="2em"/><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mi>𝑥</mi><mo>+</mo><mn>1</mn></mrow><mo>)</mo></mrow><mo>=</mo><mi>𝑝</mi><mspace width="2em"/><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mi>𝑥</mi><mo>−</mo><mn>1</mn></mrow><mo>)</mo></mrow><mo>=</mo><mi>𝑞</mi><mspace width="2em"/><mtext>for all</mtext><mspace width="0.2222em"/><mi>𝑥</mi><mo>∈</mo><mi>𝒮︀</mi></math></div>
+<p>such that <math><mi>𝑝</mi><mo>+</mo><mi>𝑞</mi><mo>+</mo><mi>𝑟</mi><mo>=</mo><mn>1</mn></math> and <math><mi>𝑝</mi><mo>≠</mo><mi>𝑞</mi></math> necessarily. In addition, define the <em>first hitting-time</em> as</p>
+<div class="math-block"><math display="block"><msub><mi>𝜎</mi><mi>𝑥</mi></msub><mo>≔</mo><mo form="prefix" lspace="0em" rspace="0em">inf</mo><mrow><mo>{</mo><mrow><mi>𝑛</mi><mo>≥</mo><mn>0</mn><mo lspace="0.2777777777777778em" rspace="0.2777777777777778em">:</mo><msub><mi>𝑋</mi><mi>𝑛</mi></msub><mo>=</mo><mi>𝑥</mi></mrow><mo>}</mo></mrow><mspace width="2em"/><mtext>for each</mtext><mspace width="0.2222em"/><mi>𝑥</mi><mo>∈</mo><mi>𝒮︀</mi><mi>.</mi></math></div>
+<p>The overall goal of a random search over the integer lattice is to eventually arrive at some desired state <math><msub><mi>𝑥</mi><mtext>final</mtext></msub></math> by traversing across the state space <math><mi>𝒮︀</mi></math>, beginning this process at some initial state <math><msub><mi>𝑥</mi><mtext>init</mtext></msub></math>. So, the value of <math><msub><mi>𝜎</mi><msub><mi>𝑥</mi><mtext>final</mtext></msub></msub></math> serves as a benchmark, providing a metric on the “waiting time” for our search to finally complete. Given that <math><msub><mi>𝜎</mi><mrow><mo>(</mo><mo lspace="0em" rspace="0em">⋅</mo><mo>)</mo></mrow></msub></math> is indeed a random variable, the best means of benchmarking the performance of this random search is to inquire about the <em>expected</em> time until we reach this desired state, denoted mathematically with:</p>
+<div class="math-block"><math display="block"><mi>𝔼</mi><mrow><mo>[</mo><mrow><msub><mi>𝜎</mi><msub><mi>𝑥</mi><mtext>final</mtext></msub></msub><mspace width="0.2222em"/><mo lspace="0em" rspace="0em">|</mo><mspace width="0.2222em"/><msub><mi>𝑋</mi><mn>0</mn></msub><mo>=</mo><msub><mi>𝑥</mi><mtext>init</mtext></msub></mrow><mo>]</mo></mrow><mi>.</mi></math></div>
+<p>In my research, I have discussed the various values and properties of a random search traversing the integer lattice in the case wherein <math><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mn>0</mn></mrow><mo>)</mo></mrow><mo>=</mo><mn>0</mn></math> for all <math><mi>𝑥</mi><mo>∈</mo><mi>𝒮︀</mi></math> (i.e. there is no “return-to-zero” mechanic involved). However, three interesting questions which arise from having this nonzero <math><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mn>0</mn></mrow><mo>)</mo></mrow></math> are the following:</p>
+<ol><li><em>Is having a p(x, 0) > 0 potentially beneficial to this random search?</em></li>
+<li><em>Is there some optimal value of <math><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mn>0</mn></mrow><mo>)</mo></mrow></math> which maximizes this benefit in speed?</em></li>
+<li><em>If there is an optimal <math><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mn>0</mn></mrow><mo>)</mo></mrow></math>, is there some analytical means of determining it?</em></li>
+</ol>
+<p>This paper aims to clearly answer all three of these questions.</p>
+<h3>2 Derivations</h3>
+<p>Consider the case wherein the initial and (desired) final states of this random search are denoted by <math><mi>𝑥</mi><mo>,</mo><mi>𝑦</mi><mo>∈</mo><mi>𝒮︀</mi></math> respectively. As shorthand, we will use the following notation(s):</p>
+<div class="math-block"><math display="block"><mi>𝔼</mi><mrow><mo>[</mo><mrow><msub><mi>𝜎</mi><mi>𝑦</mi></msub><mspace width="0.2222em"/><mo lspace="0em" rspace="0em">|</mo><mspace width="0.2222em"/><msub><mi>𝑋</mi><mn>0</mn></msub><mo>=</mo><mi>𝑥</mi></mrow><mo>]</mo></mrow><mo>=</mo><msub><mi>𝔼</mi><mi>𝑥</mi></msub><mrow><mo>[</mo><msub><mi>𝜎</mi><mi>𝑦</mi></msub><mo>]</mo></mrow><mo>=</mo><msub><mi>𝜇</mi><mi>𝑥</mi></msub><mi>.</mi></math></div>
+<p>Now, using the total law of expectation, we begin to derive some results for <math><msub><mi>𝜇</mi><mi>𝑥</mi></msub></math>.</p>
+<div class="math-block"><math display="block"><mtable class="multiline-equation aligned"><mtr><mtd><msub><mi>𝜇</mi><mi>𝑥</mi></msub><mo>=</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><msub><mi>𝜇</mi><mi>𝑥</mi></msub><mspace width="0.2222em"/><mo lspace="0em" rspace="0em">|</mo><mspace width="0.2222em"/><msub><mi>𝑋</mi><mn>1</mn></msub></mrow><mo>]</mo></mrow></mtd><mtd><mo form="infix">=</mo><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑧</mi><mo lspace="0em" rspace="0em">∈</mo><mi>𝒮︀</mi></mrow></munder><msub><mi>𝔼</mi><mi>𝑥</mi></msub><mrow><mo>[</mo><mrow><msub><mi>𝜎</mi><mi>𝑦</mi></msub><mspace width="0.2222em"/><mo lspace="0em" rspace="0em">|</mo><mspace width="0.2222em"/><msub><mi>𝑋</mi><mn>1</mn></msub><mo>=</mo><mi>𝑧</mi></mrow><mo>]</mo></mrow><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mi>𝑋</mi><mn>1</mn></msub><mo>=</mo><mi>𝑧</mi><mspace width="0.2222em"/><mo lspace="0em" rspace="0em">|</mo><mspace width="0.2222em"/><msub><mi>𝑋</mi><mn>0</mn></msub><mo>=</mo><mi>𝑥</mi></mrow><mo>)</mo></mrow></mtd></mtr><mtr><mtd></mtd><mtd><mo form="infix">=</mo><munder><mo form="prefix" lspace="0em" rspace="0em">∑</mo><mrow><mi>𝑧</mi><mo lspace="0em" rspace="0em">∈</mo><mi>𝒮︀</mi></mrow></munder><mrow><mo>(</mo><mrow><mn>1</mn><mo>+</mo><msub><mi>𝔼</mi><mi>𝑧</mi></msub><mrow><mo>[</mo><msub><mi>𝜎</mi><mi>𝑦</mi></msub><mo>]</mo></mrow></mrow><mo>)</mo></mrow><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mi>𝑧</mi></mrow><mo>)</mo></mrow><mo>=</mo><munder><mo form="prefix" lspace="0em" rspace="0em">∑</mo><mrow><mi>𝑧</mi><mo lspace="0em" rspace="0em">∈</mo><mi>𝒮︀</mi></mrow></munder><mrow><mo>(</mo><mrow><mn>1</mn><mo>+</mo><msub><mi>𝜇</mi><mi>𝑧</mi></msub></mrow><mo>)</mo></mrow><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mi>𝑧</mi></mrow><mo>)</mo></mrow></mtd></mtr><mtr><mtd></mtd><mtd><mo form="infix">=</mo><mrow><mo>(</mo><mrow><mn>1</mn><mo>+</mo><msub><mi>𝜇</mi><mn>0</mn></msub></mrow><mo>)</mo></mrow><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mn>0</mn></mrow><mo>)</mo></mrow><mo>+</mo><mrow><mo>(</mo><mrow><mn>1</mn><mo>+</mo><msub><mi>𝜇</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">+</mo><mn>1</mn></mrow></msub></mrow><mo>)</mo></mrow><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mi>𝑥</mi><mo>+</mo><mn>1</mn></mrow><mo>)</mo></mrow><mo>+</mo><mrow><mo>(</mo><mrow><mn>1</mn><mo>+</mo><msub><mi>𝜇</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">−</mo><mn>1</mn></mrow></msub></mrow><mo>)</mo></mrow><mi>𝑝</mi><mrow><mo>(</mo><mrow><mi>𝑥</mi><mo>,</mo><mi>𝑥</mi><mo>−</mo><mn>1</mn></mrow><mo>)</mo></mrow></mtd></mtr><mtr><mtd></mtd><mtd><mo form="infix">=</mo><mn>1</mn><mo>+</mo><mi>𝑟</mi><msub><mi>𝜇</mi><mn>0</mn></msub><mo>+</mo><mi>𝑝</mi><msub><mi>𝜇</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">+</mo><mn>1</mn></mrow></msub><mo>+</mo><mi>𝑞</mi><msub><mi>𝜇</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">−</mo><mn>1</mn></mrow></msub></mtd></mtr><mtr><mtd><mo form="infix" lspace="0em">∴</mo><msub><mi>𝜇</mi><mi>𝑥</mi></msub></mtd><mtd><mo form="infix">=</mo><mn>1</mn><mo>+</mo><mi>𝑟</mi><msub><mi>𝜇</mi><mn>0</mn></msub><mo>+</mo><mi>𝑝</mi><msub><mi>𝜇</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">+</mo><mn>1</mn></mrow></msub><mo>+</mo><mi>𝑞</mi><msub><mi>𝜇</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">−</mo><mn>1</mn></mrow></msub><mi>.</mi></mtd></mtr></mtable></math></div>
+<p>The final line of this simplification, when combined with the conditions of</p>
+<div class="math-block"><math display="block"><mi>𝑝</mi><mo>,</mo><mi>𝑞</mi><mo>,</mo><mi>𝑟</mi><mo>></mo><mn>0</mn><mspace width="2em"/><mi>𝑝</mi><mo>+</mo><mi>𝑞</mi><mo>+</mo><mi>𝑟</mi><mo>=</mo><mn>0</mn><mspace width="2em"/><msub><mi>𝜇</mi><mi>𝑦</mi></msub><mo>=</mo><mi>𝑦</mi><mo rspace="0em">,</mo></math></div>
+<p>actually can (and will) be treated as <em>difference equation</em>, allowing for us to solve for a more useful expression for <math><msub><mi>𝜇</mi><mi>𝑥</mi></msub><mo>=</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><msub><mi>𝜎</mi><mi>𝑦</mi></msub><mspace width="0.2222em"/><mo lspace="0em" rspace="0em">|</mo><mspace width="0.2222em"/><msub><mi>𝑋</mi><mn>0</mn></msub><mo>=</mo><mi>𝑥</mi></mrow><mo>]</mo></mrow></math>. In order to do so, we must find <math><msub><mi>𝜇</mi><mi>𝑥</mi></msub></math> in the form</p>
+<div class="math-block"><math display="block"><msub><mi>𝜇</mi><mi>𝑥</mi></msub><mo>=</mo><msubsup><mi>𝜇</mi><mi>𝑥</mi><mrow><mo>(</mo><mi>𝑝</mi><mo>)</mo></mrow></msubsup><mo>+</mo><msubsup><mi>𝜇</mi><mi>𝑥</mi><mrow><mo>(</mo><mi>ℎ</mi><mo>)</mo></mrow></msubsup><mo rspace="0em">,</mo></math></div>
+<p>where <math><msubsup><mi>𝜇</mi><mi>𝑥</mi><mrow><mo>(</mo><mi>𝑝</mi><mo>)</mo></mrow></msubsup></math> and <math><msubsup><mi>𝜇</mi><mi>𝑥</mi><mrow><mo>(</mo><mi>ℎ</mi><mo>)</mo></mrow></msubsup></math> are the particular and homogeneous solutions, respectively. Rearraging the original expression for <math><msub><mi>𝜇</mi><mi>𝑥</mi></msub></math>, we begin by solving for the homogeneous solution:</p>
+<div class="math-block"><math display="block"><mi>𝑝</mi><msub><mi>𝜇</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">+</mo><mn>1</mn></mrow></msub><mo>−</mo><msub><mi>𝜇</mi><mi>𝑥</mi></msub><mo>+</mo><mi>𝑞</mi><msub><mi>𝜇</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">−</mo><mn>1</mn></mrow></msub><mo>=</mo><mo form="prefix">−</mo><mrow><mo>(</mo><mrow><mn>1</mn><mo>+</mo><mi>𝑟</mi><msub><mi>𝜇</mi><mn>0</mn></msub></mrow><mo>)</mo></mrow><mo rspace="0em">,</mo></math></div>
+<p>and assuming a form of <math><msubsup><mi>𝜇</mi><mi>𝑥</mi><mrow><mo>(</mo><mi>ℎ</mi><mo>)</mo></mrow></msubsup><mo>=</mo><msup><mi>𝜆</mi><mi>𝑥</mi></msup></math>, we continue with</p>
+<div class="math-block"><math display="block"><mtable class="multiline-equation aligned"><mtr><mtd><mi>𝑝</mi><msup><mi>𝜆</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">+</mo><mn>1</mn></mrow></msup><mo>−</mo><msup><mi>𝜆</mi><mi>𝑥</mi></msup><mo>+</mo><mi>𝑞</mi><msup><mi>𝜆</mi><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">−</mo><mn>1</mn></mrow></msup></mtd><mtd><mo form="infix">=</mo><mn>0</mn></mtd></mtr><mtr><mtd><mi>𝑝</mi><msup><mi>𝜆</mi><mn>2</mn></msup><mo>−</mo><mi>𝜆</mi><mo>+</mo><mi>𝑞</mi></mtd><mtd><mo form="infix">=</mo><mn>0</mn></mtd></mtr><mtr><mtd><mo form="infix" lspace="0em">∴</mo><msub><mi>𝜆</mi><mrow><mn>1</mn><mo rspace="0em">,</mo><mn>2</mn></mrow></msub></mtd><mtd><mo form="infix">=</mo><mfrac><mrow><mn>1</mn><mo>±</mo><msqrt><mn>1</mn><mo>−</mo><mn>4</mn><mi>𝑝</mi><mi>𝑞</mi></msqrt></mrow><mrow><mn>2</mn><mi>𝑝</mi></mrow></mfrac><mi>.</mi></mtd></mtr></mtable></math></div>
+<p>Next, we solve for the particular solution of the difference equation by assuming the form of <math><msubsup><mi>𝜇</mi><mi>𝑥</mi><mrow><mo>(</mo><mi>𝑝</mi><mo>)</mo></mrow></msubsup><mo>=</mo><mi>𝐾</mi></math>. Then, we are left with the equation</p>
+<div class="math-block"><math display="block"><mtable class="multiline-equation aligned"><mtr><mtd><mi>𝑝</mi><mi>𝐾</mi><mo>−</mo><mi>𝐾</mi><mo>+</mo><mi>𝑞</mi><mi>𝐾</mi></mtd><mtd><mo form="infix">=</mo><mo form="prefix">−</mo><mrow><mo>(</mo><mrow><mn>1</mn><mo>+</mo><mi>𝑟</mi><msub><mi>𝜇</mi><mn>0</mn></msub></mrow><mo>)</mo></mrow></mtd></mtr><mtr><mtd><mi>𝐾</mi></mtd><mtd><mo form="infix">=</mo><mfrac><mn>1</mn><mi>𝑟</mi></mfrac><mo>+</mo><msub><mi>𝑎</mi><mn>0</mn></msub></mtd></mtr><mtr><mtd><mo form="infix" lspace="0em">∴</mo><msubsup><mi>𝜇</mi><mi>𝑥</mi><mrow><mo>(</mo><mi>𝑝</mi><mo>)</mo></mrow></msubsup></mtd><mtd><mo form="infix">=</mo><msub><mi>𝑎</mi><mn>0</mn></msub><mo>+</mo><mfrac><mn>1</mn><mi>𝑟</mi></mfrac><mi>.</mi></mtd></mtr></mtable></math></div>
+<p>Combining the homogeneous and particular solutions of the difference equations yields</p>
+<div class="math-block"><math display="block"><msub><mi>𝜇</mi><mi>𝑥</mi></msub><mo>=</mo><msub><mi>𝐶</mi><mn>1</mn></msub><msubsup><mi>𝜆</mi><mn>1</mn><mi>𝑥</mi></msubsup><mo>+</mo><msub><mi>𝐶</mi><mn>2</mn></msub><msubsup><mi>𝜆</mi><mn>2</mn><mi>𝑥</mi></msubsup><mo>+</mo><mfrac><mn>1</mn><mi>𝑟</mi></mfrac><mo>+</mo><msub><mi>𝜇</mi><mn>0</mn></msub><mi>.</mi></math></div>
+<p>Next, using the boundary conditions and the values of <math><msub><mi>𝜆</mi><mrow><mn>1</mn><mo rspace="0em">,</mo><mn>2</mn></mrow></msub></math>, we can find the particular values for the coefficients. Firstly, consider</p>
+    <!-- /typst-article -->
   </div>
 </section>
 

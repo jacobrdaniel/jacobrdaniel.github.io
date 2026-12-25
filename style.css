@@ -330,3 +330,32 @@ html.page-nav::view-transition-new(card){animation:page-in .3s ease-out .1s both
 @media (prefers-reduced-motion: reduce){.lights .glow,.lights .glass{animation:none}}
 /* On narrow screens the portrait reaches the page edge; leave room for the bulbs while the lights are up. */
 @media(max-width:768px){.portrait-wrap:has(.lights){margin:0 7% 12px}}
+
+/* Article pages: Typst documents compiled to HTML by tools/build-articles.py, with math as MathML. */
+@font-face{font-family:"STIX Two Math";font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource/stix-two-math@5.3.1/files/stix-two-math-latin-400-normal.woff2) format("woff2")}
+.back-link{display:inline-block;margin-bottom:8px;font-size:16px;color:var(--faint);text-decoration:none}
+.back-link:hover{color:var(--fg)}
+.card .article-meta{margin:-6px 0 22px;font-size:15px;color:var(--faint)}
+.article-meta .doc-status{margin-left:6px}
+.article-body{max-width:72ch;font-size:18px;line-height:1.65}
+.card .article-body h3{margin:34px 0 10px;font-size:22px}
+.card .article-body p,.card .article-body ol{margin:0 0 14px;font-size:inherit}
+.card .article-body ol{font-size:inherit;padding-left:1.6em}
+.card .article-body li{margin:4px 0}
+.article-body math{font-family:"STIX Two Math",math;font-size:1.08em}
+.article-body .math-block{margin:14px 0 18px;padding:2px 0;overflow-x:auto;overflow-y:hidden}
+.article-body .math-block math{white-space:nowrap}
+/* MathML layout rules from Typst's HTML export. */
+mtable.right-align mtd,mtable mtd.right-align,mtable.left-align mtd.right-align,mtable.aligned mtd:nth-child(odd){justify-items: end;text-align: right;}
+mtable.cases mtd,mtable.left-align mtd,mtable mtd.left-align,mtable.aligned mtd:nth-child(even),math:is(:not([display])) > mtable.multiline-equation mtd{justify-items: start;text-align: left;}
+mtable.cases mtd,mtable.aligned mtd,mtable mtd.flushed,mtable mtd.left-flush{padding-left: 0;}
+mtable.cases mtd,mtable.aligned mtd,mtable mtd.flushed,mtable mtd.right-flush{padding-right: 0;}
+mtable{math-style: inherit;}
+mtd{math-depth: auto-add;math-style: compact;math-shift: compact;}
+mtable.multiline-equation mtd{math-depth: inherit;math-style: inherit;math-shift: inherit;padding: 0;}
+math > mtable.multiline-equation mtr:not(:last-child) mtd{padding-bottom: 0.5em;}
+mfrac{padding-inline: 0;margin-inline: 0.1em;}
+mover[accent="true" i] > :first-child{font-feature-settings: "dtls";}
+mover.dotted[accent="true" i] > :first-child{font-feature-settings: "dtls" 0;}
+munder > :nth-child(2),munderover > :nth-child(2){math-shift: compact}
+munder[accentunder="true" i] > :not(:first-child),mover[accent="true" i] > :not(:first-child){math-depth: inherit;math-style: inherit;math-shift: inherit;}
