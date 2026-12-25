@@ -119,9 +119,8 @@ addEventListener("DOMContentLoaded",()=>{
 <script>
 // Research documents header: a Beta posterior updating on Binomial observations, narrowing onto the true parameter (marked by the ring).
 // Each cycle starts from a flat Beta(1,1) prior with a new true value; the faint curves are earlier posteriors.
-addEventListener("DOMContentLoaded",()=>{
-  const svg=document.querySelector(".post-bg");
-  if(!svg)return;
+addEventListener("DOMContentLoaded",()=>{for(const svg of document.querySelectorAll(".post-bg:not(.walk-bg)"))postBg(svg);});
+function postBg(svg){
   const NS="http://www.w3.org/2000/svg";
   const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const make=(tag,attrs,parent)=>{const el=document.createElementNS(NS,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);parent.append(el);return el;};
@@ -198,43 +197,238 @@ addEventListener("DOMContentLoaded",()=>{
     g.style.opacity=Math.min(1,t/FADE_MS,(TOTAL-t)/FADE_MS);
   };
   requestAnimationFrame(frame);
+}
+</script>
+<script>
+// Applied Probability header: a simple symmetric random walk (a Markov chain on the integers) drawn step by step.
+// Rescaled, it approaches Brownian motion (Donsker's theorem); the shaded band is ±2√t, where Brownian motion stays about 95% of the time.
+// Each finished path is left as a fading ghost while a new one starts from 0.
+addEventListener("DOMContentLoaded",()=>{
+  const svg=document.querySelector(".walk-bg");
+  if(!svg)return;
+  const NS="http://www.w3.org/2000/svg";
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const make=(tag,attrs,parent)=>{const el=document.createElementNS(NS,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);parent.append(el);return el;};
+  const STEPS=240,STEP_MS=26,HOLD_MS=900,GHOSTS=4,PAD=14,TOP=7;
+  let W=0,H=0;
+  const band=make("path",{class:"band"},svg),zero=make("line",{class:"guide"},svg);
+  const gGhost=make("g",{},svg),line=make("path",{class:"curve"},svg),dot=make("circle",{class:"mean",r:2.6},svg);
+  const X=i=>PAD+i/STEPS*(W-2*PAD),mid=()=>H/2,unit=()=>(H/2-TOP)/(2.2*Math.sqrt(STEPS));
+  const Y=v=>Math.min(Math.max(mid()-v*unit(),TOP),H-TOP);
+  const newWalk=()=>{const w=[0];for(let i=0;i<STEPS;i++)w.push(w[i]+(Math.random()<.5?1:-1));return w;};
+  // Path through the first n steps, plus a partial step of fraction f toward the next point.
+  const pathD=(w,n,f=0)=>{
+    let d="";
+    for(let i=0;i<=n;i++)d+=(i?"L":"M")+X(i).toFixed(1)+","+Y(w[i]).toFixed(1);
+    if(f>0&&n<STEPS)d+="L"+X(n+f).toFixed(1)+","+Y(w[n]+(w[n+1]-w[n])*f).toFixed(1);
+    return d;
+  };
+  const layout=()=>{
+    W=svg.clientWidth;H=svg.clientHeight;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+    let up="",down="";
+    for(let i=0;i<=60;i++){const t=i/60*STEPS,s=2*Math.sqrt(t);up+=(i?"L":"M")+X(t).toFixed(1)+","+Y(s).toFixed(1);down=`L${X(t).toFixed(1)},${Y(-s).toFixed(1)}`+down;}
+    band.setAttribute("d",up+down+"Z");
+    for(const [k,v] of Object.entries({x1:X(0),x2:X(STEPS),y1:mid(),y2:mid()}))zero.setAttribute(k,v);
+  };
+  const ghosts=[];  // walks of earlier cycles, newest last
+  const drawGhosts=()=>{
+    gGhost.replaceChildren();
+    ghosts.forEach((w,k)=>make("path",{class:"ghost",d:pathD(w,STEPS),opacity:(.12+.38*(k+1)/ghosts.length).toFixed(2)},gGhost));
+  };
+  let walk=newWalk();
+  layout();
+  if(still){
+    // No motion: a few complete walks, the last one highlighted.
+    for(let k=0;k<GHOSTS;k++)ghosts.push(newWalk());
+    const draw=()=>{drawGhosts();line.setAttribute("d",pathD(walk,STEPS));dot.setAttribute("cx",X(STEPS));dot.setAttribute("cy",Y(walk[STEPS]));};
+    draw();
+    new ResizeObserver(()=>{layout();draw();}).observe(svg);
+    return;
+  }
+  new ResizeObserver(()=>{layout();drawGhosts();}).observe(svg);
+  const TOTAL=STEPS*STEP_MS+HOLD_MS;
+  let t=0,last=0;
+  const frame=now=>{
+    requestAnimationFrame(frame);
+    const dt=Math.min(now-(last||now),100);last=now;
+    if(!W||!svg.getClientRects().length)return;
+    t+=dt;
+    if(t>=TOTAL){
+      t=0;ghosts.push(walk);if(ghosts.length>GHOSTS)ghosts.shift();
+      walk=newWalk();drawGhosts();
+    }
+    const k=Math.min(t/STEP_MS,STEPS),n=Math.floor(k),f=k-n;
+    line.setAttribute("d",pathD(walk,n,f));
+    dot.setAttribute("cx",X(k));dot.setAttribute("cy",Y(n<STEPS?walk[n]+(walk[n+1]-walk[n])*f:walk[STEPS]));
+  };
+  requestAnimationFrame(frame);
 });
 </script>
 <script>
-// Document previews: each "Preview" button opens a strip of the document's pages (images made by tools/render-previews.sh),
-// scrolled by swipe, buttons or arrow keys. The viewer is built, and its images requested, on first open.
+// Winter snow: small flakes drifting down over the page, from December through February only.
+// Off when the visitor prefers reduced motion. The canvas ignores the pointer, so everything under it still works.
 addEventListener("DOMContentLoaded",()=>{
+  const month=new Date().getMonth();
+  if(![11,0,1].includes(month)||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const canvas=document.createElement("canvas");
+  canvas.className="snow";canvas.setAttribute("aria-hidden","true");
+  document.body.append(canvas);
+  const ctx=canvas.getContext("2d");
+  let W=0,H=0,flakes=[];
+  const flake=(top)=>{
+    const r=.6+Math.random()**2*2.2;  // mostly small flakes, a few larger ones
+    return {x:Math.random()*W,y:top?-r-Math.random()*40:Math.random()*H,r,
+      vy:12+r*14,sway:6+Math.random()*14,freq:.4+Math.random()*.8,phase:Math.random()*6.3,a:.35+Math.random()*.5};
+  };
+  const resize=()=>{
+    const dpr=devicePixelRatio||1;
+    W=innerWidth;H=innerHeight;
+    canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+    const n=Math.min(160,Math.round(W*H/9000));
+    while(flakes.length<n)flakes.push(flake(false));
+    flakes.length=n;
+  };
+  addEventListener("resize",resize);
+  resize();
+  let last=0,t=0;
+  const frame=now=>{
+    requestAnimationFrame(frame);
+    const dt=Math.min((now-(last||now))/1000,.1);last=now;t+=dt;
+    const light=document.documentElement.dataset.theme==="light";
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle=light?"rgb(120,150,190)":"#fff";
+    for(const f of flakes){
+      f.y+=f.vy*dt;
+      if(f.y>H+f.r)Object.assign(f,flake(true));
+      const x=f.x+Math.sin(t*f.freq+f.phase)*f.sway;
+      ctx.globalAlpha=f.a;
+      ctx.beginPath();ctx.arc(x,f.y,f.r,0,6.2832);ctx.fill();
+    }
+  };
+  requestAnimationFrame(frame);
+});
+</script>
+<script>
+// Christmas lights: a string of bulbs around the portrait, each flickering on its own timing, from December 1 to January 6.
+// The wire dips slightly between bulbs; bulbs hang outward. The SVG uses the portrait's box as 0..100, so the photo's edge is radius 50.
+addEventListener("DOMContentLoaded",()=>{
+  const now=new Date(),m=now.getMonth();
+  if(!(m===11||(m===0&&now.getDate()<=6)))return;
+  const wrap=document.querySelector(".portrait-wrap");
+  if(!wrap)return;
+  const NS="http://www.w3.org/2000/svg";
+  const make=(tag,attrs,parent)=>{const el=document.createElementNS(NS,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);parent.append(el);return el;};
+  const svg=make("svg",{class:"lights",viewBox:"0 0 100 100","aria-hidden":"true"},wrap);
+  const COLORS=["#ff4747","#33d17a","#ffc928","#4aa3ff"],N=18,R=51,DIP=2.4;
+  const defs=make("defs",{},svg);
+  COLORS.forEach((c,i)=>{
+    const g=make("radialGradient",{id:"light-glow-"+i},defs);
+    make("stop",{offset:"0","stop-color":c,"stop-opacity":".75"},g);
+    make("stop",{offset:"1","stop-color":c,"stop-opacity":"0"},g);
+  });
+  const at=(a,r)=>[50+r*Math.cos(a),50+r*Math.sin(a)];
+  const f=v=>v.toFixed(2);
+  // Wire: a scallop between each pair of neighboring bulbs.
+  let d="";
+  for(let i=0;i<N;i++){
+    const a=i/N*2*Math.PI-Math.PI/2,b=(i+1)/N*2*Math.PI-Math.PI/2;
+    const [x0,y0]=at(a,R),[cx,cy]=at((a+b)/2,R-DIP),[x1,y1]=at(b,R);
+    d+=(i?"":`M${f(x0)},${f(y0)}`)+`Q${f(cx)},${f(cy)} ${f(x1)},${f(y1)}`;
+  }
+  make("path",{class:"wire",d},svg);
+  for(let i=0;i<N;i++){
+    const a=i/N*2*Math.PI-Math.PI/2,[x,y]=at(a,R),c=i%COLORS.length;
+    // Local frame: +y points away from the photo.
+    const g=make("g",{class:"bulb",transform:`translate(${f(x)},${f(y)}) rotate(${f(a*180/Math.PI-90)})`,
+      style:`--d:${(2.2+Math.random()*3).toFixed(2)}s;--dl:-${(Math.random()*5).toFixed(2)}s`},svg);
+    make("circle",{class:"glow",cx:0,cy:3.6,r:5.2,fill:`url(#light-glow-${c})`},g);
+    make("rect",{class:"socket",x:-.9,y:-.2,width:1.8,height:1.7,rx:.3},g);
+    make("ellipse",{class:"glass",cx:0,cy:3.5,rx:1.45,ry:2.15,fill:COLORS[c]},g);
+    make("ellipse",{class:"shine",cx:-.45,cy:2.9,rx:.35,ry:.7},g);
+  }
+});
+</script>
+<script>
+// Document previews, drawn straight from each entry's PDF (the "View PDF" link) with PDF.js, loaded from the CDN when first needed.
+// When an entry scrolls into view its page count is read from the PDF (only the bytes needed are fetched) and written into
+// its .doc-pages span. Each "Preview" button opens a strip of the pages, scrolled by swipe, buttons or arrow keys; a page is
+// drawn when it comes near view, and drawn again sharper if the viewer grows (full screen).
+// PDF.js cannot fetch file:// URLs, so to test locally serve the folder, e.g. `python3 -m http.server`.
+addEventListener("DOMContentLoaded",()=>{
+  const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
+  let lib;
+  const pdfjs=()=>lib??=import(PDFJS+"build/pdf.min.mjs").then(m=>{m.GlobalWorkerOptions.workerSrc=PDFJS+"build/pdf.worker.min.mjs";return m;});
+  const docs=new Map();
+  const load=url=>{
+    if(!docs.has(url))docs.set(url,pdfjs().then(m=>m.getDocument({url,disableAutoFetch:true,disableStream:true,
+      cMapUrl:PDFJS+"cmaps/",standardFontDataUrl:PDFJS+"standard_fonts/",wasmUrl:PDFJS+"wasm/"}).promise));
+    return docs.get(url);
+  };
   const smooth=!matchMedia("(prefers-reduced-motion: reduce)").matches;
   const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const counter=new IntersectionObserver(entries=>{
+    for(const e of entries)if(e.isIntersecting){counter.unobserve(e.target);e.target.loadCount();}
+  },{rootMargin:"200px"});
   for(const viewer of document.querySelectorAll(".preview")){
-    const toggle=document.querySelector(`[aria-controls="${viewer.id}"]`);
-    const n=+viewer.dataset.count,[w,h]=viewer.dataset.size.split("x").map(Number),label=viewer.dataset.label||"Page";
-    let cur=0,track,count,prev,next;
-    const show=()=>{count.textContent=`${cur+1} / ${n}`;prev.disabled=cur===0;next.disabled=cur===n-1;};
+    const item=viewer.closest(".doc"),toggle=item.querySelector(".preview-toggle");
+    const url=item.querySelector('a[href$=".pdf"]').getAttribute("href");
+    const label=viewer.dataset.label||"Page";
+    viewer.id||="preview-"+url.split("/").pop().replace(/\.pdf$/,"");
+    toggle.setAttribute("aria-controls",viewer.id);
+    item.loadCount=()=>load(url).then(pdf=>{
+      const n=pdf.numPages,span=item.querySelector(".doc-pages");
+      if(span)span.textContent=` · ${n} ${label.toLowerCase()}${n===1?"":"s"}`;
+    }).catch(()=>{});
+    counter.observe(item);
+    let n=0,cur=0,built,track,count,prev,next;
+    const show=()=>{if(!n)return;count.textContent=`${cur+1} / ${n}`;prev.disabled=cur===0;next.disabled=cur===n-1;};
     const go=i=>track.scrollTo({left:Math.max(0,Math.min(n-1,i))*track.clientWidth,behavior:smooth?"smooth":"auto"});
-    const build=()=>{
+    const build=async()=>{
       viewer.innerHTML=`<div class="preview-track" tabindex="0" role="region" aria-roledescription="carousel" aria-label="${label}s"></div>
         <div class="preview-bar">
-          <button type="button" class="preview-btn" aria-label="Previous ${label.toLowerCase()}">${icon("M15 18l-6-6 6-6")}</button>
-          <span class="preview-count" aria-live="polite"></span>
-          <button type="button" class="preview-btn" aria-label="Next ${label.toLowerCase()}">${icon("M9 6l6 6-6 6")}</button>
+          <button type="button" class="preview-btn" aria-label="Previous ${label.toLowerCase()}" disabled>${icon("M15 18l-6-6 6-6")}</button>
+          <span class="preview-count" aria-live="polite">Loading…</span>
+          <button type="button" class="preview-btn" aria-label="Next ${label.toLowerCase()}" disabled>${icon("M9 6l6 6-6 6")}</button>
           <button type="button" class="preview-btn preview-full" aria-label="Full screen" title="Full screen">${icon("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5")}</button>
         </div>`;
       track=viewer.querySelector(".preview-track");count=viewer.querySelector(".preview-count");
       [prev,next]=viewer.querySelectorAll(".preview-btn");
       const full=viewer.querySelector(".preview-full");
-      track.style.setProperty("--ratio",`${w}/${h}`);
-      for(let i=1;i<=n;i++){
-        const img=new Image(w,h);
-        img.src=viewer.dataset.src+String(i).padStart(2,"0")+".webp";
-        img.alt=`${label} ${i} of ${n}`;
-        img.decoding="async";
-        if(i>2)img.loading="lazy";
-        track.append(img);
+      let pdf,first;
+      try{pdf=await load(url);first=(await pdf.getPage(1)).getViewport({scale:1});}
+      catch{count.textContent="Preview unavailable: use View PDF";return;}
+      n=pdf.numPages;
+      track.style.setProperty("--ratio",`${first.width}/${first.height}`);
+      // One slot per page; each holds a canvas once drawn. sharp[i] is the scale page i was last drawn at.
+      const slots=[],sharp=[],busy=new Set();
+      const draw=async i=>{
+        if(i<0||i>=n||busy.has(i))return;
+        const page=await pdf.getPage(i+1),vp=page.getViewport({scale:1});
+        const scale=Math.min(track.clientWidth/vp.width,track.clientHeight/vp.height)*(devicePixelRatio||1);
+        if(!scale||sharp[i]>=scale*.95)return;
+        busy.add(i);
+        const canvas=document.createElement("canvas"),view=page.getViewport({scale});
+        canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
+        try{
+          await page.render({canvas,canvasContext:canvas.getContext("2d"),viewport:view}).promise;
+          slots[i].replaceChildren(canvas);sharp[i]=scale;
+        }catch{}finally{busy.delete(i);}
+      };
+      const near=new IntersectionObserver(entries=>{
+        for(const e of entries)if(e.isIntersecting)draw(slots.indexOf(e.target));
+      },{root:track,rootMargin:"0px 100%"});  // also the page on each side
+      for(let i=0;i<n;i++){
+        const slot=document.createElement("div");
+        slot.className="preview-page";slot.setAttribute("role","img");slot.setAttribute("aria-label",`${label} ${i+1} of ${n}`);
+        track.append(slot);slots.push(slot);near.observe(slot);
       }
       track.addEventListener("scroll",()=>{if(track.clientWidth){cur=Math.round(track.scrollLeft/track.clientWidth);show();}},{passive:true});
-      // Keep the same page in view when the viewer changes size (window resize, full screen).
-      new ResizeObserver(()=>{track.scrollLeft=cur*track.clientWidth;}).observe(track);
+      // Keep the same page in view when the viewer changes size (window resize, full screen), then redraw nearby pages sharper if needed.
+      let redraw;
+      new ResizeObserver(()=>{
+        track.scrollLeft=cur*track.clientWidth;
+        clearTimeout(redraw);redraw=setTimeout(()=>{for(const i of [cur,cur-1,cur+1])draw(i);},150);
+      }).observe(track);
       prev.addEventListener("click",()=>go(cur-1));
       next.addEventListener("click",()=>go(cur+1));
       track.addEventListener("keydown",e=>{
@@ -251,11 +445,12 @@ addEventListener("DOMContentLoaded",()=>{
         full.title=on?"Exit full screen":"Full screen";
         if(on)track.focus();
       });
+      show();
     };
     toggle.addEventListener("click",()=>{
       const open=viewer.hidden;
-      if(open&&!track)build();
       viewer.hidden=!open;
+      if(open&&!built)built=build();
       toggle.setAttribute("aria-expanded",open);
       toggle.textContent=open?"Hide preview":"Preview";
       show();
@@ -358,7 +553,7 @@ addEventListener("DOMContentLoaded",()=>{
 
 <div class="layout">
 <aside class="sidebar">
-  <img class="portrait" src="github-pfp.png" alt="Profile picture">
+  <div class="portrait-wrap"><img class="portrait" src="github-pfp.png" alt="Profile picture"></div>
   <h1 class="name">Jacob Reese Daniel</h1>
   <p class="handle">jrdnl@clemson.edu · he/him</p>
   <p class="bio">An incredibly useful moron.</p>
@@ -681,83 +876,108 @@ addEventListener("DOMContentLoaded",()=>{
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
           <div class="doc-text">
             <span class="doc-title">Document title</span>
-            <span class="doc-meta">Paper · Month 2026</span>
+            <span class="doc-meta">Paper<span class="doc-pages"></span> · Month 2026</span>
             <p class="doc-summary">One- to three-sentence summary of the document.</p>
           </div>
           <div class="doc-actions">
-            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-FILENAME">Preview</button>
+            <button type="button" class="project-link preview-toggle" aria-expanded="false">Preview</button>
             <a class="project-link" href="docs/FILENAME.pdf" target="_blank" rel="noopener">View PDF</a>
           </div>
-          <div class="preview" id="preview-FILENAME" data-src="docs/previews/FILENAME/" data-count="PAGES" data-size="WIDTHxHEIGHT" hidden></div>
+          <div class="preview" hidden></div>
         </li>
 
-          The preview images come from tools/render-previews.sh docs/FILENAME.pdf, which also prints the
-          data-count and data-size values. Run it again whenever a PDF changes. For slides, add data-label="Slide".
+          The preview and the page count are read from the PDF in the View PDF link, so replacing the
+          file updates both. For slides, add data-label="Slide" to the preview div.
         -->
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
           <div class="doc-text">
             <span class="doc-title">Proposed Algorithm for Robust Distributed Bayesian Learning</span>
-            <span class="doc-meta">Slides · 43 slides · December 2026</span>
+            <span class="doc-meta">Slides<span class="doc-pages"></span> · December 2026</span>
             <p class="doc-summary">A talk presenting the proposed algorithm. It covers background on Bayesian learning, conjugate priors and the Byzantine generals problem; the five steps of the algorithm (a local Bayesian update, encoding the posterior in a shifted Legendre basis, a 2-means trust filter, exact decoding of neighbors' counts, and fusion); and simulation results. With 30% of clients Byzantine, the estimate is about twice as accurate as learning alone and within 11% of the oracle, without needing an honest majority.</p>
           </div>
           <div class="doc-actions">
-            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-slides">Preview</button>
+            <button type="button" class="project-link preview-toggle" aria-expanded="false">Preview</button>
             <a class="project-link" href="docs/slides.pdf" target="_blank" rel="noopener">View PDF</a>
           </div>
-          <div class="preview" id="preview-slides" data-src="docs/previews/slides/" data-count="43" data-size="1400x788" data-label="Slide" hidden></div>
+          <div class="preview" data-label="Slide" hidden></div>
         </li>
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
           <div class="doc-text">
             <span class="doc-title">Expanded Mean Squared Error Analysis</span>
-            <span class="doc-meta">Writeup · 23 pages · December 2026</span>
-            <p class="doc-summary">Derives the mean squared error of each client type (local-only, naive, oracle and the proposed trust-filtering algorithm) for Beta-Binomial, Gamma-Poisson and Beta-Geometric learning. Shows that pooling data from honest neighbors is exactly equivalent to observing proportionally more rounds alone, that naive pooling leaves a persistent bias from Byzantine neighbors, and that the proposed algorithm converges to the oracle, with each result checked against simulations on path, cycle, 6-regular and complete graphs.</p>
+            <span class="doc-meta">Writeup<span class="doc-pages"></span> · December 2026</span>
+            <p class="doc-summary">Derives the mean squared error of each client type (local-only, naive, oracle and the proposed trust-filtering algorithm) for Beta–Binomial, Gamma–Poisson and Beta–Geometric learning. Shows that pooling data from honest neighbors is exactly equivalent to observing proportionally more rounds alone, and that naive pooling leaves a persistent error from Byzantine neighbors. In a neighborhood with both honest and Byzantine clients, the proposed algorithm matches the oracle's leading MSE, with a filtering error that shrinks exponentially. The results are compared with simulations on path, cycle, 6-regular and complete graphs.</p>
           </div>
           <div class="doc-actions">
-            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-mse_analysis_expanded">Preview</button>
+            <button type="button" class="project-link preview-toggle" aria-expanded="false">Preview</button>
             <a class="project-link" href="docs/mse_analysis_expanded.pdf" target="_blank" rel="noopener">View PDF</a>
           </div>
-          <div class="preview" id="preview-mse_analysis_expanded" data-src="docs/previews/mse_analysis_expanded/" data-count="23" data-size="990x1400" hidden></div>
+          <div class="preview" hidden></div>
         </li>
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
           <div class="doc-text">
             <span class="doc-title">Additive White Gaussian Noise on Transmitted Messages</span>
-            <span class="doc-meta">Writeup · 5 pages · December 2026</span>
+            <span class="doc-meta">Writeup<span class="doc-pages"></span> · December 2026</span>
             <p class="doc-summary">Relaxes the noiseless-channel assumption by adding Gaussian noise to the message vectors clients exchange. Derives how noise corrupts the decoded statistics, showing it creates an MSE floor that eventually makes cooperation worse than learning alone, and that a minimum-distance decoder using every coefficient delays that point about 139-fold. The trust filter itself stays reliable until the noise is very large.</p>
           </div>
           <div class="doc-actions">
-            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-awgn_analysis">Preview</button>
+            <button type="button" class="project-link preview-toggle" aria-expanded="false">Preview</button>
             <a class="project-link" href="docs/awgn_analysis.pdf" target="_blank" rel="noopener">View PDF</a>
           </div>
-          <div class="preview" id="preview-awgn_analysis" data-src="docs/previews/awgn_analysis/" data-count="5" data-size="990x1400" hidden></div>
+          <div class="preview" hidden></div>
         </li>
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
           <div class="doc-text">
             <span class="doc-title">Beta–Binomial Learning over Time-Varying Graphs</span>
-            <span class="doc-meta">Writeup · 16 pages · December 2026</span>
+            <span class="doc-meta">Writeup<span class="doc-pages"></span> · December 2026</span>
             <p class="doc-summary">Models communication links as random, so each client reaches only some of its neighbors in a given round. Derives the MSE of each client type under this time-varying graph, with and without equal link probabilities, and shows that the proposed algorithm no longer matches the oracle: its MSE settles about 1.3 to 1.5 times higher when links are unreliable, in agreement with simulations.</p>
           </div>
           <div class="doc-actions">
-            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-time-variant-analysis">Preview</button>
+            <button type="button" class="project-link preview-toggle" aria-expanded="false">Preview</button>
             <a class="project-link" href="docs/time-variant-analysis.pdf" target="_blank" rel="noopener">View PDF</a>
           </div>
-          <div class="preview" id="preview-time-variant-analysis" data-src="docs/previews/time-variant-analysis/" data-count="16" data-size="990x1400" hidden></div>
+          <div class="preview" hidden></div>
         </li>
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
           <div class="doc-text">
             <span class="doc-title">Gamma–Poisson Learning over Time-Varying Graphs</span>
-            <span class="doc-meta">Writeup · 12 pages · December 2026</span>
+            <span class="doc-meta">Writeup<span class="doc-pages"></span> · December 2026</span>
             <p class="doc-summary">Carries the time-varying graph analysis over to Gamma–Poisson learning, where clients observe event counts and hold Gamma posteriors. Derives the MSE of each client type when links fail at random, and checks it against 5,000 simulated runs: the proposed algorithm's MSE settles about 1.26 to 1.48 times the oracle's, with the largest gap near a link probability of 0.45, while staying below the MSE of learning alone.</p>
           </div>
           <div class="doc-actions">
-            <button type="button" class="project-link preview-toggle" aria-expanded="false" aria-controls="preview-gamma-poisson-analysis">Preview</button>
+            <button type="button" class="project-link preview-toggle" aria-expanded="false">Preview</button>
             <a class="project-link" href="docs/gamma-poisson-analysis.pdf" target="_blank" rel="noopener">View PDF</a>
           </div>
-          <div class="preview" id="preview-gamma-poisson-analysis" data-src="docs/previews/gamma-poisson-analysis/" data-count="12" data-size="990x1400" hidden></div>
+          <div class="preview" hidden></div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="docs" aria-labelledby="prob-docs-title">
+      <div class="docs-head">
+        <svg class="post-bg walk-bg" aria-hidden="true"></svg>
+        <h3 id="prob-docs-title">Research Documents</h3>
+        <span class="docs-sub">Applied Probability</span>
+      </div>
+      <ul class="doc-list">
+        <!-- Add documents here with the same <li class="doc"> block as above. For an unfinished one, put
+             <span class="doc-status">Work in progress</span> at the end of its doc-title. -->
+        <li class="doc">
+          <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          <div class="doc-text">
+            <span class="doc-title">Random Walks on the Integer Lattice <span class="doc-status">Work in progress</span></span>
+            <span class="doc-meta">Writeup<span class="doc-pages"></span> · December 2026</span>
+            <p class="doc-summary">Studies the random walk on the integers that steps right with probability p and left with probability 1 − p, as a discrete-time Markov chain. Writes the position in terms of the binomial number of right steps, defines first-visit and first-return times, and derives the distribution of the position after n steps and its expectation, i + n(2p − 1). This is an unfinished draft: the results on first-visit times are still being written.</p>
+          </div>
+          <div class="doc-actions">
+            <button type="button" class="project-link preview-toggle" aria-expanded="false">Preview</button>
+            <a class="project-link" href="docs/random-walks-on-integer-lattice.pdf" target="_blank" rel="noopener">View PDF</a>
+          </div>
+          <div class="preview" hidden></div>
         </li>
       </ul>
     </section>

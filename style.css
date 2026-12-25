@@ -10,6 +10,7 @@ a:hover{color:var(--accent)}
 .layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:40px;max-width:1320px;margin:0 auto;padding:24px 32px 64px}
 
 .sidebar{padding-top:8px}
+.portrait-wrap{position:relative}
 .portrait{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:2px solid var(--line)}
 .name{font-size:34px;font-weight:600;letter-spacing:-.01em;line-height:1.25;margin:16px 0 0}
 .handle{font-size:23px;font-weight:300;color:var(--faint);margin:0 0 16px}
@@ -115,6 +116,9 @@ a:hover{color:var(--accent)}
 .post-bg .guide{stroke:var(--faint);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
 .post-bg .target{fill:none;stroke:var(--fg);stroke-width:1.4}
 .post-bg .mean{fill:#9b72d6;filter:drop-shadow(0 0 3px #9b72d6)}
+.walk-bg .curve{stroke-width:1.5}
+.walk-bg .band{fill:rgba(62,142,208,.10);stroke:none}
+.walk-bg .ghost{stroke-width:.9}
 .card .docs-head h3{margin:0;font-size:20px}
 .docs-sub{font-size:14px;color:var(--faint)}
 .card .doc-list{list-style:none;margin:0;padding:0;font-size:inherit}
@@ -124,6 +128,8 @@ a:hover{color:var(--accent)}
 .doc-icon path{fill:none !important;stroke:var(--faint);stroke-width:1.6;stroke-linejoin:round}
 .doc-text{display:flex;flex-direction:column;min-width:0;flex:1}
 .doc-title{font-weight:600}
+.doc-status{display:inline-block;margin-left:8px;vertical-align:2px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding:2px 8px;border-radius:999px;color:#d9a520;border:1px solid currentColor}
+:root[data-theme="light"] .doc-status{color:#9a6b00}
 .doc-meta{font-size:14px;color:var(--faint)}
 .card .doc-summary{margin:6px 0 0;font-size:15px;line-height:1.55;color:var(--muted)}
 .doc .project-link{flex:none}
@@ -138,7 +144,8 @@ button.project-link{font-family:inherit;cursor:pointer}
 .preview-track{display:flex;aspect-ratio:var(--ratio);max-height:80vh;margin:0 auto;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;border:1px solid var(--line);border-radius:8px;background:var(--btn-bg)}
 .preview-track::-webkit-scrollbar{display:none}
 .preview-track:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
-.preview-track img{display:block;flex:0 0 100%;width:100%;height:100%;min-height:0;object-fit:contain;scroll-snap-align:start}
+.preview-page{flex:0 0 100%;min-height:0;scroll-snap-align:start}
+.preview-page canvas{display:block;width:100%;height:100%;object-fit:contain}
 .preview-bar{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px}
 .preview-btn{display:grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--btn-bg);color:var(--fg);cursor:pointer}
 .preview-btn[hidden]{display:none}
@@ -267,7 +274,7 @@ body{font-size:17px}
 .card h3{font-size:18px}
 .name{font-size:28px}
 .handle{font-size:20px}
-.portrait,.sidebar .facts,.sidebar .orgs{max-width:320px}
+.portrait-wrap,.sidebar .facts,.sidebar .orgs{max-width:320px}
 .projects{grid-template-columns:minmax(0,1fr)}
 .project.featured{flex-direction:column}
 .project-visual{flex-basis:auto;min-height:200px;border-right:0;border-bottom:1px solid var(--line)}
@@ -306,3 +313,20 @@ html.page-nav::view-transition-old(card){animation:page-out .2s ease-in both}
 html.page-nav::view-transition-new(card){animation:page-in .3s ease-out .1s both}
 @keyframes page-out{to{opacity:0;transform:translateX(-24px)}}
 @keyframes page-in{from{opacity:0;transform:translateX(24px)}}
+
+/* Winter snow, drawn by a script in index.html (December to February). */
+.snow{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+
+/* Christmas lights around the portrait, drawn by a script in index.html (December 1 to January 6). */
+.lights{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.lights .wire{fill:none;stroke:#1d4a2c;stroke-width:.55;stroke-linecap:round}
+.lights .socket{fill:#2b3a2f}
+.lights .shine{fill:#fff;opacity:.55}
+.lights .glow,.lights .glass{animation:var(--d) var(--dl) infinite}
+.lights .glow{animation-name:light-glow}
+.lights .glass{animation-name:light-glass}
+@keyframes light-glow{0%,40%,60%,100%{opacity:1}44%{opacity:.1}48%{opacity:.85}52%{opacity:.15}78%{opacity:.7}}
+@keyframes light-glass{0%,40%,60%,100%{opacity:1}44%{opacity:.45}48%{opacity:.95}52%{opacity:.5}78%{opacity:.85}}
+@media (prefers-reduced-motion: reduce){.lights .glow,.lights .glass{animation:none}}
+/* On narrow screens the portrait reaches the page edge; leave room for the bulbs while the lights are up. */
+@media(max-width:768px){.portrait-wrap:has(.lights){margin:0 7% 12px}}
