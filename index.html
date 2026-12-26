@@ -16,7 +16,7 @@ document.write('<link rel="stylesheet" id="hljs-light" href="'+HLJS+'github.min.
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" href="style.css?v=50">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -69,21 +69,31 @@ addEventListener("DOMContentLoaded",()=>{
 </script>
 <script>
 // Sidebar page navigation: each page is a <section id="page-NAME"> in the card, selected by the URL hash.
-// A page with data-parent (such as an article) has no sidebar link of its own and highlights its parent's.
+// A page with data-parent (such as an article) has no sidebar link of its own and highlights its parent's, or the link of
+// the parent's own parent, and so on (a Probability Bounds article is under Probability Bounds, which is under Notes).
 addEventListener("DOMContentLoaded",()=>{
   const names=[...document.querySelectorAll(".page")].map(el=>el.id.slice(5));
   // A hash naming an element inside a page (such as an equation in an article) shows that page.
   const current=()=>{
     const h=decodeURIComponent(location.hash.slice(1));
     if(names.includes(h))return h;
+    // "#page:detail" (such as "#bounds:markov") opens the page and leaves the detail to the page's own script.
+    const pre=h.split(":")[0];
+    if(pre!==h&&names.includes(pre))return pre;
     const page=h&&document.getElementById(h)?.closest(".page");
     return page?page.id.slice(5):names[0];
   };
   const show=name=>{
     for(const n of names)document.getElementById("page-"+n).hidden=n!==name;
+    let top=name;
+    for(let up;up=document.getElementById("page-"+top).dataset.parent;)top=up;
     for(const a of document.querySelectorAll(".pages a")){
-      if(a.dataset.page===(document.getElementById("page-"+name).dataset.parent||name))a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+      if(a.dataset.page===top)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
     }
+    // On phones the links are one row that scrolls sideways: keep the current one in sight.
+    const nav=document.querySelector(".pages"),cur=nav.querySelector("[aria-current]");
+    if(cur&&nav.scrollWidth>nav.clientWidth){const c=cur.getBoundingClientRect(),n=nav.getBoundingClientRect();
+      if(c.left<n.left||c.right>n.right)nav.scrollLeft+=c.left-n.left-(n.width-c.width)/2;}
   };
   const target=()=>{const el=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(el&&!el.classList.contains("page"))el.scrollIntoView();};
   show(current());
@@ -92,11 +102,232 @@ addEventListener("DOMContentLoaded",()=>{
     const name=current();
     // Within the same page (a link to an equation, or back from one) the browser just scrolls.
     if(!document.getElementById("page-"+name).hidden)return;
-    if(!document.startViewTransition||matchMedia("(prefers-reduced-motion: reduce)").matches)return show(name);
+    // A link from far down a page (such as an article link on the Probability Bounds page) opens the new page at its top.
+    const go=()=>{show(name);const card=document.querySelector("main.card");if(card.getBoundingClientRect().top<0)scrollTo({top:card.getBoundingClientRect().top+scrollY-16,behavior:"instant"});};
+    if(!document.startViewTransition||matchMedia("(prefers-reduced-motion: reduce)").matches)return go();
     const root=document.documentElement;
     root.classList.add("page-nav");
-    document.startViewTransition(()=>show(name)).finished.finally(()=>root.classList.remove("page-nav"));
+    document.startViewTransition(go).finished.finally(()=>root.classList.remove("page-nav"));
   });
+});
+</script>
+<script>
+// Probability Bounds: a tech tree of which inequalities derive from which (data in #bounds-data, formulas in
+// #bounds-math). It grows downward from the axioms, so scrolling down goes further. Hovering or focusing an entry lights
+// up its chain: what it is derived from (blue) and what it leads to (violet), and puts a ring around it
+// showing how advanced it is (green, yellow or red). Clicking selects it and opens the panel
+// docked at the bottom of the window, which links to the entry's article when one has been built from
+// docs/bounds/<id>.typ (a section #page-bound-<id>) and shows "Article coming soon" otherwise. "#bounds:<id>" selects an entry.
+addEventListener("DOMContentLoaded",()=>{
+  const root=document.getElementById("bounds");
+  if(!root)return;
+  const data=JSON.parse(document.getElementById("bounds-data").textContent);
+  const view=root.querySelector(".btree"),sizer=root.querySelector(".btree-size"),world=root.querySelector(".btree-world");
+  const svg=root.querySelector(".btree-edges"),baseG=svg.querySelector(".base"),litG=svg.querySelector(".lit"),panel=root.querySelector(".bdetail");
+  const calm=matchMedia("(prefers-reduced-motion: reduce)");
+  const NS="http://www.w3.org/2000/svg";
+  // Grid: c counts columns (halves allowed), r counts rows; BW x BH is an entry, GUT the gap between rows.
+  const COL=150,BW=130,BH=82,GUT=54,ROW=BH+GUT,W=910,X=c=>80+COL*c,Y=r=>56+ROW*r;
+  const byId=new Map(data.nodes.map(n=>[n.id,n]));
+  const H=Math.max(...data.nodes.map(n=>Y(n.r)))+BH/2+34;
+  const parents=new Map(),children=new Map();
+  for(const n of data.nodes){parents.set(n.id,[]);children.set(n.id,[]);}
+  for(const e of data.edges){children.get(e[0]).push(e);parents.get(e[1]).push(e);}
+  const walk=(id,next,end)=>{const seen=new Set(),stack=[id];while(stack.length)for(const e of next.get(stack.pop())){const m=e[end];if(!seen.has(m)){seen.add(m);stack.push(m);}}return seen;};
+  const ancestors=id=>walk(id,parents,0),descendants=id=>walk(id,children,1);
+  const article=id=>document.getElementById("page-bound-"+id);
+  const formula=id=>document.querySelector(`#bounds-math [data-f="${id}"]`)?.innerHTML||"";
+  const LEVELS=["","Introductory","Intermediate","Advanced"];
+  const GROUPS={corr:"Correlation inequalities",outside:"Proved from outside this list",gauss:"Gaussian measure"};
+  const kind=n=>n.k==="start"?"Starting point":n.k==="outline"?"Background or umbrella term":GROUPS[n.g]||"Derived result";
+  const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+  // Counts in the introduction come from the data, so they stay right when the tree changes.
+  for(const el of document.querySelectorAll("#page-bounds [data-count]"))
+    el.textContent=el.dataset.count==="all"?data.nodes.filter(n=>n.id!=="axioms").length:descendants(el.dataset.count).size;
+
+  // Group boxes, then branches, then the entries on top.
+  world.style.width=W+"px";world.style.height=H+"px";
+  svg.setAttribute("width",W);svg.setAttribute("height",H);
+  for(const g of data.groups){
+    const m=data.nodes.filter(n=>n.g===g.id),xs=m.map(n=>X(n.c)),ys=m.map(n=>Y(n.r)),pad=8;
+    const box=document.createElement("div");
+    box.className="bgroup";
+    box.style.cssText=`left:${Math.min(...xs)-BW/2-pad}px;top:${Math.min(...ys)-BH/2-pad}px;width:${Math.max(...xs)-Math.min(...xs)+BW+2*pad}px;height:${Math.max(...ys)-Math.min(...ys)+BH+2*pad}px`;
+    box.innerHTML=`<span>${esc(g.label)}</span>`;
+    world.prepend(box);
+  }
+  // A branch leaves the bottom of the parent and curves into the top of the child. One that skips rows runs down the
+  // gap between two columns, at the column position given as the edge's 4th value. Entries in one row join sideways.
+  const bend=(x1,y1,x2,y2)=>`C${x1} ${(y1+y2)/2} ${x2} ${(y1+y2)/2} ${x2} ${y2}`;
+  const route=e=>{
+    const a=byId.get(e[0]),b=byId.get(e[1]),ax=X(a.c),bx=X(b.c),y1=Y(a.r)+BH/2,y2=Y(b.r)-BH/2;
+    if(a.r===b.r){const s=bx>ax?1:-1;return `M${ax+s*BW/2} ${Y(a.r)}H${bx-s*BW/2}`;}
+    if(e[3]===undefined)return `M${ax} ${y1}${bend(ax,y1,bx,y2)}`;
+    const v=X(e[3]),g1=y1+GUT*.6,g2=y2-GUT*.6;
+    return `M${ax} ${y1}${bend(ax,y1,v,g1)}V${g2}${bend(v,g2,bx,y2)}`;
+  };
+  const edgeEls=data.edges.map(e=>{
+    const p=document.createElementNS(NS,"path");
+    p.setAttribute("d",route(e));p.setAttribute("class",e[2]||"solid");
+    baseG.append(p);
+    return p;
+  });
+  const nodeEls=new Map();
+  for(const n of data.nodes){
+    const b=document.createElement("button");
+    b.type="button";b.className="bnode lv"+n.l+(n.k?" "+n.k:"")+(article(n.id)?" has-article":"");
+    b.dataset.id=n.id;b.style.cssText=`left:${X(n.c)}px;top:${Y(n.r)}px;width:${BW}px;height:${BH}px`;
+    b.innerHTML=`<span class="bf"><span>${formula(n.id)}</span></span><small>${esc(n.t)}</small>`;
+    b.setAttribute("aria-label",`${n.n} (${LEVELS[n.l].toLowerCase()})`);b.setAttribute("aria-pressed","false");
+    world.append(b);nodeEls.set(n.id,b);
+  }
+
+  // Entries (and the branches into them) grow in as they scroll into view.
+  if(!calm.matches){
+    const into=new Map(data.nodes.map(n=>[n.id,data.edges.flatMap((e,i)=>e[1]===n.id?[edgeEls[i]]:[])]));
+    const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){
+      io.unobserve(e.target);e.target.classList.remove("unseen");for(const p of into.get(e.target.dataset.id))p.classList.remove("unseen");}},{rootMargin:"0px 0px -5% 0px"});
+    for(const[id,b]of nodeEls){b.classList.add("unseen");for(const p of into.get(id))p.classList.add("unseen");io.observe(b);}
+  }
+
+  // Lighting a chain: the entry, everything above it and everything below it; the rest dims.
+  let selected=null,hovered=null;
+  const refresh=()=>{
+    const id=hovered||selected;
+    view.classList.toggle("lit",!!id);
+    litG.replaceChildren();
+    for(const[m,el]of nodeEls){el.classList.remove("on","anc","desc");el.classList.toggle("sel",m===selected);el.setAttribute("aria-pressed",m===selected);}
+    if(!id)return;
+    const up=ancestors(id),down=descendants(id);
+    nodeEls.get(id).classList.add("on");
+    for(const m of up)nodeEls.get(m).classList.add("anc");
+    for(const m of down)nodeEls.get(m).classList.add("desc");
+    data.edges.forEach((e,i)=>{
+      const cls=up.has(e[0])&&(up.has(e[1])||e[1]===id)?"anc":down.has(e[1])&&(down.has(e[0])||e[0]===id)?"desc":null;
+      if(!cls)return;
+      for(const extra of ["","spark"]){const c=edgeEls[i].cloneNode();c.setAttribute("class",`${e[2]||"solid"} ${cls} ${extra}`);litG.append(c);}
+    });
+  };
+
+  // The panel: kind, name, formula, note, where it comes from, what it leads to, and the article (or the filler label).
+  const chip=(e,end)=>{const n=byId.get(e[end]);return `<button type="button" class="bd-chip${e[2]==="dash"?" dash":""}" data-go="${n.id}"${e[2]==="dash"?' title="extends or sharpens, with extra work"':""}>${esc(n.n)}</button>`;};
+  const fill=id=>{
+    panel.hidden=!id;
+    if(!id)return;
+    const n=byId.get(id),up=parents.get(id),down=children.get(id),total=descendants(id).size;
+    // For the starting points and the axioms the note restates the formula, so it is left out.
+    const note=n.k==="start"?"":n.k==="outline"?"Note":up.length?"How it follows":n.g==="outside"?"Proved with":"Note";
+    panel.innerHTML=`<button type="button" class="bd-close" aria-label="Close">&times;</button>
+      <div class="bd-head"><div><p class="bd-kind${n.k?" "+n.k:""}">${kind(n)}<span class="bd-level lv${n.l}">${LEVELS[n.l]}</span></p><h3>${esc(n.n)}</h3></div><div class="bd-formula">${formula(id)}</div></div>
+      ${note&&n.d?`<p class="bd-note"><span>${note}</span>${esc(n.d)}</p>`:""}
+      <dl>
+        ${up.length?`<div><dt>${id==="correlation"?"Examples":"Derived from"}</dt><dd>${up.map(e=>chip(e,0)).join("")}</dd></div>`:""}
+        ${down.length?`<div><dt>${down[0][2]==="kin"?"Kind of":"Leads to"}</dt><dd>${down.map(e=>chip(e,1)).join("")}${total>down.length?`<span class="bd-more">${total} in all, counting what those lead to</span>`:""}</dd></div>`:""}
+      </dl>
+      ${article(id)?`<a class="bd-read" href="#bound-${id}">Read the article<span aria-hidden="true"> &rarr;</span></a>`:`<span class="bd-soon">Article coming soon</span>`}`;
+  };
+  // Bring an entry into the part of the window the docked panel leaves free: centered, or only if it is covered.
+  const reveal=(id,center)=>{
+    const r=nodeEls.get(id).getBoundingClientRect(),free=innerHeight-(panel.hidden?0:panel.offsetHeight+24);
+    const behavior=calm.matches?"instant":"smooth";
+    if(center||r.top<12||r.bottom>free-12)scrollBy({top:r.top+r.height/2-free/2,behavior});
+    const v=view.getBoundingClientRect();
+    if(r.left<v.left||r.right>v.right)view.scrollBy({left:r.left+r.width/2-v.left-v.width/2,behavior});
+  };
+  function select(id,{center=false,keep=false}={}){
+    selected=id;fill(id);refresh();
+    if(id)reveal(id,center);
+    const h=id?"#bounds:"+id:"#bounds";
+    if(!keep&&location.hash!==h)history.replaceState(history.state,"",h);
+  }
+  panel.addEventListener("click",ev=>{
+    const b=ev.target.closest("[data-go]");
+    if(b){hovered=null;select(b.dataset.go,{center:true});}
+    else if(ev.target.closest(".bd-close")){const s=selected;select(null);nodeEls.get(s).focus({preventScroll:true});}
+  });
+  view.addEventListener("click",ev=>{const b=ev.target.closest(".bnode");select(b&&b.dataset.id!==selected?b.dataset.id:null);if(!selected&&b){hovered=null;refresh();}});
+  root.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&selected)select(null);});
+  view.addEventListener("pointerover",ev=>{const b=ev.target.closest(".bnode");if(ev.pointerType==="mouse"&&b&&hovered!==b.dataset.id){hovered=b.dataset.id;refresh();}});
+  view.addEventListener("pointerout",ev=>{const b=ev.target.closest(".bnode");if(b&&!b.contains(ev.relatedTarget)&&hovered){hovered=null;refresh();}});
+  view.addEventListener("focusin",ev=>{if(ev.target.matches(".bnode:focus-visible")){hovered=ev.target.dataset.id;refresh();}});
+  view.addEventListener("focusout",()=>{if(hovered){hovered=null;refresh();}});
+
+  // Search: a combobox. Every word typed has to start a word of the name (accents and dashes don't matter), so "chung
+  // erd" finds Chung–Erdős. The down arrow lists everything when nothing is typed yet.
+  const box=document.querySelector(".bfind"),find=box.querySelector("input"),list=box.querySelector("ul");
+  const words=t=>t.normalize("NFD").replace(/[\u0300-\u036f'’]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const index=data.nodes.map(n=>({n,w:words(n.n)})).sort((a,b)=>a.n.n.localeCompare(b.n.n));
+  let hits=[],at=-1;
+  const close=()=>{list.hidden=true;hits=[];at=-1;find.setAttribute("aria-expanded","false");find.removeAttribute("aria-activedescendant");};
+  const mark=i=>{
+    at=i;
+    [...list.children].forEach((li,j)=>{li.setAttribute("aria-selected",j===i);if(j===i&&li.id){find.setAttribute("aria-activedescendant",li.id);
+      // Scroll the list only: scrollIntoView could move the page too.
+      if(li.offsetTop<list.scrollTop)list.scrollTop=li.offsetTop-5;else if(li.offsetTop+li.offsetHeight>list.scrollTop+list.clientHeight)list.scrollTop=li.offsetTop+li.offsetHeight-list.clientHeight+5;}});
+  };
+  const search=all=>{
+    const q=words(find.value);
+    if(!q.length&&!all)return close();
+    // Names whose first word matches come first.
+    const first=x=>q.length&&x.w[0].startsWith(q[0])?0:1;
+    hits=index.filter(x=>q.every(p=>x.w.some(w=>w.startsWith(p)))).sort((a,b)=>first(a)-first(b)).map(x=>x.n);
+    list.innerHTML=hits.length?hits.map(n=>`<li role="option" id="bfind-${n.id}" data-id="${n.id}" class="lv${n.l}">${esc(n.n)}</li>`).join(""):`<li class="none">No match</li>`;
+    list.hidden=false;list.scrollTop=0;find.setAttribute("aria-expanded","true");
+    if(hits.length)mark(0);else{at=-1;find.removeAttribute("aria-activedescendant");}
+  };
+  const jump=id=>{find.value="";close();find.blur();hovered=null;select(id,{center:true});};
+  find.addEventListener("input",()=>search());
+  find.addEventListener("focus",()=>search());
+  find.addEventListener("blur",close);
+  find.addEventListener("keydown",ev=>{
+    if(ev.key==="ArrowDown"||ev.key==="ArrowUp"){
+      ev.preventDefault();
+      if(list.hidden)search(true);else if(hits.length)mark((at+(ev.key==="ArrowDown"?1:-1)+hits.length)%hits.length);
+    }else if(ev.key==="Enter"&&hits[at])jump(hits[at].id);
+    else if(ev.key==="Escape"){if(find.value||!list.hidden){find.value="";close();}else find.blur();}
+  });
+  list.addEventListener("pointerdown",ev=>ev.preventDefault());  // keep the focus in the box, so the click isn't lost
+  list.addEventListener("pointermove",ev=>{const i=[...list.children].indexOf(ev.target.closest("[data-id]"));if(i>=0&&i!==at)mark(i);});
+  list.addEventListener("click",ev=>{const li=ev.target.closest("[data-id]");if(li)jump(li.dataset.id);});
+
+  // The tree is drawn at a fixed size and scaled to the card's width. Where that would make it unreadable (phones, very
+  // narrow windows) it keeps a minimum size and scrolls sideways; .pan turns that scrolling on, so no bar shows otherwise.
+  let ready=false;
+  const phone=matchMedia("(max-width:768px)");
+  const fit=()=>{
+    const w=view.clientWidth;if(!w)return;
+    const min=phone.matches?.74:.53,s=Math.max(min,Math.min(1.12,w/W));
+    view.classList.toggle("pan",s*W>w+1);
+    world.style.transform=`scale(${s})`;sizer.style.width=W*s+"px";sizer.style.height=H*s+"px";
+  };
+  // Formulas are laid out at twice their size and scaled down, since browsers refuse to set sub- and superscripts below
+  // a minimum size. Those too wide or tall for their entry are scaled a little further; long names shrink too.
+  const fitText=()=>{for(const b of nodeEls.values()){
+    const f=b.querySelector(".bf>span"),t=b.querySelector("small");
+    f.style.scale=Math.min(.54,(BW-12)/f.offsetWidth,(BH-27)/f.offsetHeight);
+    t.style.fontSize="";const k=(BW-10)/t.offsetWidth;if(k<1)t.style.fontSize=11*k+"px";}};
+  const fromHash=()=>{
+    const h=decodeURIComponent(location.hash.slice(1));
+    if(h!=="bounds"&&!h.startsWith("bounds:"))return;
+    if(!view.clientWidth)return requestAnimationFrame(fromHash);  // the page switch hasn't shown the tree yet
+    const id=h.split(":")[1],first=!ready;
+    if(first){ready=true;fit();fitText();document.fonts?.ready.then(fitText);if(view.scrollWidth>view.clientWidth)view.scrollLeft=(view.scrollWidth-view.clientWidth)/2;}
+    if(byId.has(id))select(id,{keep:true,center:true});
+    else if(selected)select(null,{keep:true});
+  };
+  new ResizeObserver(()=>{if(ready)requestAnimationFrame(fit);}).observe(view);
+  addEventListener("hashchange",()=>requestAnimationFrame(fromHash));
+  requestAnimationFrame(fromHash);
+
+  // Article pages: a line under the title with the entry's neighbours in the tree, linked to their articles or entries.
+  for(const p of document.querySelectorAll(".bound-lineage[data-bound]")){
+    const id=p.dataset.bound;if(!byId.has(id)){p.remove();continue;}
+    const link=m=>`<a href="${article(m)?"#bound-"+m:"#bounds:"+m}">${esc(byId.get(m).n)}</a>`;
+    const up=parents.get(id).map(e=>link(e[0])),down=children.get(id).map(e=>link(e[1]));
+    p.innerHTML=[up.length?`<span>Derived from</span> ${up.join(", ")}`:"",down.length?`<span>Leads to</span> ${down.join(", ")}`:"",
+      `<a href="#bounds:${id}">See it in the tree</a>`].filter(Boolean).join(" · ");
+  }
 });
 </script>
 <script>
@@ -1287,12 +1518,16 @@ addEventListener("DOMContentLoaded",()=>{
       </div>
       <ul class="doc-list">
         <!-- Add a note with the same <li class="doc"> block as on the Research page: Preview and View PDF for a PDF in
-             docs/, or a "Read" link for a Typst article built into this file (see tools/build-articles.py).
-             Delete the "No notes yet" entry below once the first note is in. -->
-        <li class="doc doc-empty">
-          <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+             docs/, or a "Read" link for a Typst article built into this file (see tools/build-articles.py). -->
+        <li class="doc">
+          <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3 19a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M16 19a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M12 7.5v3M5.5 16.5v-2a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v2"/></svg>
           <div class="doc-text">
-            <span class="doc-title">No notes yet</span>
+            <span class="doc-title">Probability Bounds <span class="doc-status">Work in progress</span></span>
+            <span class="doc-meta">Interactive tree · December 2026</span>
+            <p class="doc-summary">A tech tree of 56 probability inequalities, growing from the axioms through Jensen's, Boole's and Markov's. Shows which bounds derive from which, with a page of notes for each one as it gets written.</p>
+          </div>
+          <div class="doc-actions">
+            <a class="project-link" href="#bounds">Explore</a>
           </div>
         </li>
       </ul>
@@ -1565,6 +1800,226 @@ addEventListener("DOMContentLoaded",()=>{
 
   </div>
 </section>
+
+<section class="page" id="page-bounds" data-parent="notes" hidden>
+  <a class="back-link" href="#notes">&larr; Jacob's Notes</a>
+  <div class="bounds-head">
+    <h2>Probability Bounds</h2>
+    <div class="bfind">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0m16 9-4-4"/></svg>
+      <input type="text" role="combobox" aria-label="Find an inequality" aria-expanded="false" aria-controls="bfind-list" aria-autocomplete="list" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <ul id="bfind-list" role="listbox" aria-label="Matching inequalities" hidden></ul>
+    </div>
+  </div>
+  <p class="bounds-intro">Which probability inequalities derive from which. Most of the <span data-count="all">56</span> entries trace back to two
+    one-line facts. <strong>Markov's inequality</strong> leads to <span data-count="markov">20</span> others, mostly by applying it to a cleverly
+    chosen function of <em>X</em>. <strong>Jensen's inequality</strong> leads to <span data-count="jensen">19</span>, mostly through Hölder and
+    Cauchy–Schwarz. The two meet at Hoeffding's inequality. Scroll down to go further, and select an entry to see where it comes from and what it leads to.</p>
+  <!-- The tree's data is the JSON below: every entry (id, short name t, full name n, formula f in Typst math, one string or
+       one per line, note d, column c, row r, difficulty l from 1 to 3, kind k, group g), the branches [from, to, "dash" | "kin", column to run
+       down when skipping rows] and the boxed groups. After changing a formula run tools/build-articles.py, which
+       compiles them into #bounds-math. An entry's article is docs/bounds/<id>.typ: see docs/bounds/README.md. -->
+  <div class="bounds" id="bounds">
+    <ul class="bounds-legend">
+      <li><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M1 5h26"/><path class="head" d="M25 1l8 4-8 4z"/></svg>used in a standard proof</li>
+      <li><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M1 5h26" stroke-dasharray="4 3"/><path class="head" d="M25 1l8 4-8 4z"/></svg>extends or sharpens it, with extra work</li>
+      <li><i class="lg-start"></i>starting point</li>
+      <li><i class="lg-outline"></i>background or umbrella term</li>
+      <li><i class="lg-article"></i>has an article</li>
+      <li class="lg-levels">ring on hover: <i class="lv1"></i>introductory <i class="lv2"></i>intermediate <i class="lv3"></i>advanced</li>
+    </ul>
+    <div class="btree">
+      <div class="btree-size"><div class="btree-world">
+        <svg class="btree-edges" aria-hidden="true">
+          <defs>
+            <marker id="bm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1 9 5 0 9z"/></marker>
+            <marker id="bm-arrow-anc" class="anc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1 9 5 0 9z"/></marker>
+            <marker id="bm-arrow-desc" class="desc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 1 9 5 0 9z"/></marker>
+          </defs>
+          <g class="base"></g><g class="lit"></g>
+        </svg>
+      </div></div>
+    </div>
+    <div class="bdetail" aria-live="polite" hidden></div>
+  </div>
+<div id="bounds-math" hidden>
+<!-- bound-formulas: generated by tools/build-articles.py from the f values in #bounds-data. Don't edit by hand. -->
+<span data-f="axioms"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mo lspace="0em">⋃</mo><mi>𝑖</mi></msub><msub><mi>𝐴</mi><mi>𝑖</mi></msub></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">=</mo><msub><mo form="prefix" lspace="0em">∑</mo><mi>𝑖</mi></msub><mi>ℙ</mi><mrow><mo>(</mo><msub><mi>𝐴</mi><mi>𝑖</mi></msub><mo>)</mo></mrow></math></span>
+<span data-f="jensen"><math><mi>𝜑</mi><mrow><mo>(</mo><mrow><mi>𝔼</mi><mi>𝑋</mi></mrow><mo>)</mo></mrow><mo>≤</mo><mi>𝔼</mi><mi>𝜑</mi><mrow><mo>(</mo><mi>𝑋</mi><mo>)</mo></mrow></math></span>
+<span data-f="boole"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mo lspace="0em">⋃</mo><mi>𝑖</mi></msub><msub><mi>𝐴</mi><mi>𝑖</mi></msub></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msub><mo form="prefix" lspace="0em">∑</mo><mi>𝑖</mi></msub><mi>ℙ</mi><mrow><mo>(</mo><msub><mi>𝐴</mi><mi>𝑖</mi></msub><mo>)</mo></mrow></math></span>
+<span data-f="markov"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>≥</mo><mi>𝑎</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mrow><mi>𝔼</mi><mi>𝑋</mi></mrow><mi>𝑎</mi></mfrac></math></span>
+<span data-f="gibbs"><math><mo>−</mo><mo form="prefix">∑</mo><msub><mi>𝑝</mi><mi>𝑖</mi></msub><mo form="prefix" lspace="0.16666666666666666em" rspace="0.16666666666666666em">log</mo><msub><mi>𝑝</mi><mi>𝑖</mi></msub></math><math><mo form="infix" lspace="0em">≤</mo><mo form="prefix">−</mo><mo form="prefix">∑</mo><msub><mi>𝑝</mi><mi>𝑖</mi></msub><mo form="prefix" lspace="0.16666666666666666em" rspace="0.16666666666666666em">log</mo><msub><mi>𝑞</mi><mi>𝑖</mi></msub></math></span>
+<span data-f="pinsker"><math><mi>𝛿</mi><mrow><mo>(</mo><mrow><mi>𝑃</mi><mo>,</mo><mi>𝑄</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msqrt><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>𝐷</mi><mrow><mo>(</mo><mrow><mi>𝑃</mi><mspace width="0.2222em"/><mo stretchy="false">‖</mo><mspace width="0.2222em"/><mi>𝑄</mi></mrow><mo>)</mo></mrow></msqrt></math></span>
+<span data-f="bretagnolle-huber"><math><mi>𝛿</mi><mrow><mo>(</mo><mrow><mi>𝑃</mi><mo>,</mo><mi>𝑄</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msqrt><mn>1</mn><mo>−</mo><msup><mi>𝑒</mi><mrow><mo>−</mo><mi>𝐷</mi><mrow><mo>(</mo><mrow><mi>𝑃</mi><mspace width="0.2222em"/><mo stretchy="false">‖</mo><mspace width="0.2222em"/><mi>𝑄</mi></mrow><mo>)</mo></mrow></mrow></msup></msqrt></math></span>
+<span data-f="ross"><math><mi>𝔼</mi><msub><mi>𝑊</mi><mtext>varying</mtext></msub></math><math><mo form="infix" lspace="0em">≥</mo><mi>𝔼</mi><msub><mi>𝑊</mi><mtext>steady</mtext></msub></math></span>
+<span data-f="holder"><math><mi>𝔼</mi><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msub><mrow><mo>‖</mo><mi>𝑋</mi><mo>‖</mo></mrow><mi>𝑝</mi></msub><msub><mrow><mo>‖</mo><mi>𝑌</mi><mo>‖</mo></mrow><mi>𝑞</mi></msub></math></span>
+<span data-f="hoeffding-lemma"><math><mi>𝔼</mi><msup><mi>𝑒</mi><mrow><mi>𝜆</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo lspace="0em" rspace="0em">−</mo><mi>𝔼</mi><mi>𝑋</mi></mrow><mo>)</mo></mrow></mrow></msup></math><math><mo form="infix" lspace="0em">≤</mo><msup><mi>𝑒</mi><mrow><msup><mi>𝜆</mi><mn>2</mn></msup><msup><mrow><mo>(</mo><mrow><mi>𝑏</mi><mo lspace="0em" rspace="0em">−</mo><mi>𝑎</mi></mrow><mo>)</mo></mrow><mn>2</mn></msup><mi>/</mi><mn>8</mn></mrow></msup></math></span>
+<span data-f="talagrand"><math><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐴</mi><mo>)</mo></mrow><mi>ℙ</mi><mrow><mo>(</mo><msubsup><mi>𝐴</mi><mi>𝑡</mi><mi>𝑐</mi></msubsup><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msup><mi>𝑒</mi><mrow><mo>−</mo><msup><mi>𝑡</mi><mn>2</mn></msup><mi>/</mi><mn>4</mn></mrow></msup></math></span>
+<span data-f="cauchy-schwarz"><math><msup><mrow><mo>(</mo><mrow><mi>𝔼</mi><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>)</mo></mrow><mn>2</mn></msup></math><math><mo form="infix" lspace="0em">≤</mo><mi>𝔼</mi><msup><mi>𝑋</mi><mn>2</mn></msup><mi>𝔼</mi><msup><mi>𝑌</mi><mn>2</mn></msup></math></span>
+<span data-f="titu"><math><mo lspace="0em">∑</mo><mfrac><msubsup><mi>𝑎</mi><mi>𝑖</mi><mn>2</mn></msubsup><msub><mi>𝑏</mi><mi>𝑖</mi></msub></mfrac><mo>≥</mo><mfrac><msup><mrow><mo>(</mo><mrow><mo lspace="0em">∑</mo><msub><mi>𝑎</mi><mi>𝑖</mi></msub></mrow><mo>)</mo></mrow><mn>2</mn></msup><mrow><mo lspace="0em">∑</mo><msub><mi>𝑏</mi><mi>𝑖</mi></msub></mrow></mfrac></math></span>
+<span data-f="cheeger"><math><mfrac><msup><mi>ℎ</mi><mn>2</mn></msup><mn>2</mn></mfrac><mo>≤</mo><msub><mi>𝜆</mi><mn>2</mn></msub><mo>≤</mo><mn>2</mn><mi>ℎ</mi></math></span>
+<span data-f="kunita-watanabe"><math><mo stretchy="false">|</mo><msub><mrow><mo>⟨</mo><mrow><mi>𝑀</mi><mo>,</mo><mi>𝑁</mi></mrow><mo>⟩</mo></mrow><mi>𝑡</mi></msub><msup><mo stretchy="false">|</mo><mn>2</mn></msup></math><math><mo form="infix" lspace="0em">≤</mo><msub><mrow><mo>⟨</mo><mi>𝑀</mi><mo>⟩</mo></mrow><mi>𝑡</mi></msub><msub><mrow><mo>⟨</mo><mi>𝑁</mi><mo>⟩</mo></mrow><mi>𝑡</mi></msub></math></span>
+<span data-f="second-moment"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>></mo><mn>0</mn></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≥</mo><mfrac><msup><mrow><mo>(</mo><mrow><mi>𝔼</mi><mi>𝑋</mi></mrow><mo>)</mo></mrow><mn>2</mn></msup><mrow><mi>𝔼</mi><msup><mi>𝑋</mi><mn>2</mn></msup></mrow></mfrac></math></span>
+<span data-f="chung-erdos"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mo lspace="0em">⋃</mo><mi>𝑖</mi></msub><msub><mi>𝐴</mi><mi>𝑖</mi></msub></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≥</mo><mfrac><msup><mrow><mo>(</mo><mrow><msub><mo lspace="0em">∑</mo><mi>𝑖</mi></msub><mi>ℙ</mi><mrow><mo>(</mo><msub><mi>𝐴</mi><mi>𝑖</mi></msub><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mn>2</mn></msup><mrow><msub><mo lspace="0em">∑</mo><mrow><mi>𝑖</mi><mo rspace="0em">,</mo><mi>𝑗</mi></mrow></msub><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mi>𝐴</mi><mi>𝑖</mi></msub><mo lspace="0em" rspace="0em">∩</mo><msub><mi>𝐴</mi><mi>𝑗</mi></msub></mrow><mo>)</mo></mrow></mrow></mfrac></math></span>
+<span data-f="paley-zygmund"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>></mo><mi>𝜃</mi><mi>𝔼</mi><mi>𝑋</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≥</mo><msup><mrow><mo>(</mo><mrow><mn>1</mn><mo>−</mo><mi>𝜃</mi></mrow><mo>)</mo></mrow><mn>2</mn></msup><mfrac><msup><mrow><mo>(</mo><mrow><mi>𝔼</mi><mi>𝑋</mi></mrow><mo>)</mo></mrow><mn>2</mn></msup><mrow><mi>𝔼</mi><msup><mi>𝑋</mi><mn>2</mn></msup></mrow></mfrac></math></span>
+<span data-f="frechet"><math><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐴</mi><mo>)</mo></mrow><mo>+</mo><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐵</mi><mo>)</mo></mrow><mo>−</mo><mn>1</mn></math><math><mo form="infix" lspace="0em">≤</mo><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝐴</mi><mo>∩</mo><mi>𝐵</mi></mrow><mo>)</mo></mrow></math></span>
+<span data-f="le-cam"><math><msub><mi>𝑑</mi><mtext>TV</mtext></msub><mrow><mo>(</mo><mrow><msub><mi>𝑆</mi><mi>𝑛</mi></msub><mo>,</mo><msub><mtext>Po</mtext><mi>𝜆</mi></msub></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msub><mo form="prefix" lspace="0em">∑</mo><mi>𝑖</mi></msub><msubsup><mi>𝑝</mi><mi>𝑖</mi><mn>2</mn></msubsup></math></span>
+<span data-f="sanov"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mover accent="true"><mi>𝑃</mi><mo>̂</mo></mover><mi>𝑛</mi></msub><mo>∈</mo><mi>𝐸</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msup><mrow><mo>(</mo><mrow><mi>𝑛</mi><mo>+</mo><mn>1</mn></mrow><mo>)</mo></mrow><mrow><mo>|</mo><mi>𝒳︀</mi><mo>|</mo></mrow></msup></math><math><mo form="infix" lspace="0em" rspace="0.2222222222222222em">⋅</mo><msup><mi>𝑒</mi><mrow><mo>−</mo><mi>𝑛</mi><mi>𝐷</mi><mrow><mo>(</mo><mrow><msup><mi>𝑃</mi><mo>∗</mo></msup><mspace width="0.2222em"/><mo stretchy="false">‖</mo><mspace width="0.2222em"/><mi>𝑄</mi></mrow><mo>)</mo></mrow></mrow></msup></math></span>
+<span data-f="hsu-robbins-erdos"><math><msub><mo lspace="0em">∑</mo><mi>𝑛</mi></msub><mi>ℙ</mi><mrow><mo>(</mo><mrow><mrow><mo>|</mo><msub><mi>𝑆</mi><mi>𝑛</mi></msub><mo>|</mo></mrow><mo>></mo><mi>𝑛</mi><mi>𝜀</mi></mrow><mo>)</mo></mrow><mo>&lt;</mo><mi>∞</mi></math><math><mo form="infix" lspace="0em" stretchy="false">⇔</mo><mi>𝔼</mi><mi>𝑋</mi><mo>=</mo><mn>0</mn><mo rspace="0em">,</mo></math><math><mi>𝔼</mi><msup><mi>𝑋</mi><mn>2</mn></msup><mo>&lt;</mo><mi>∞</mi></math></span>
+<span data-f="eaton"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mo stretchy="false">|</mo><mi>𝑆</mi><mo lspace="0em" rspace="0em">|</mo><mo>></mo><mi>𝑡</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mn>2</mn><msub><mo form="prefix" lspace="0.16666666666666666em" rspace="0.16666666666666666em">inf</mo><mrow><mi>𝑐</mi><mo lspace="0em" rspace="0em">&lt;</mo><mi>𝑡</mi></mrow></msub><mfrac><msubsup><mrow><mi>𝔼</mi><mrow><mo>(</mo><mrow><mi>𝑍</mi><mo lspace="0em" rspace="0em">−</mo><mi>𝑐</mi></mrow><mo>)</mo></mrow></mrow><mo>+</mo><mn>3</mn></msubsup><msup><mrow><mo>(</mo><mrow><mi>𝑡</mi><mo lspace="0em" rspace="0em">−</mo><mi>𝑐</mi></mrow><mo>)</mo></mrow><mn>3</mn></msup></mfrac></math></span>
+<span data-f="cantelli"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>−</mo><mi>𝜇</mi><mo>≥</mo><mi>𝜆</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><msup><mi>𝜎</mi><mn>2</mn></msup><mrow><msup><mi>𝜎</mi><mn>2</mn></msup><mo lspace="0em" rspace="0em">+</mo><msup><mi>𝜆</mi><mn>2</mn></msup></mrow></mfrac></math></span>
+<span data-f="chebyshev"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mo stretchy="false">|</mo><mi>𝑋</mi><mo>−</mo><mi>𝜇</mi><mo lspace="0em" rspace="0em">|</mo><mo>≥</mo><mi>𝑘</mi><mi>𝜎</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mn>1</mn><msup><mi>𝑘</mi><mn>2</mn></msup></mfrac></math></span>
+<span data-f="doob"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mo lspace="0em" rspace="0.16666666666666666em">max</mo><mrow><mi>𝑘</mi><mo lspace="0em" rspace="0em">≤</mo><mi>𝑛</mi></mrow></msub><msub><mi>𝑋</mi><mi>𝑘</mi></msub><mo>≥</mo><mi>𝜆</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mrow><mi>𝔼</mi><msubsup><mi>𝑋</mi><mi>𝑛</mi><mo>+</mo></msubsup></mrow><mi>𝜆</mi></mfrac></math></span>
+<span data-f="lenglart"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mo lspace="0em" rspace="0.16666666666666666em">sup</mo><mi>𝑡</mi></msub><msub><mi>𝑋</mi><mi>𝑡</mi></msub><mo>≥</mo><mi>𝑐</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mi>𝑑</mi><mi>𝑐</mi></mfrac><mo>+</mo><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mi>𝐴</mi><mi>∞</mi></msub><mo>≥</mo><mi>𝑑</mi></mrow><mo>)</mo></mrow></math></span>
+<span data-f="gronwall"><math><mi>𝑢</mi><mrow><mo>(</mo><mi>𝑡</mi><mo>)</mo></mrow><mo>≤</mo><mi>𝑎</mi><mo>+</mo><msubsup><mo form="prefix" lspace="0em">∫</mo><mn>0</mn><mi>𝑡</mi></msubsup><mi>𝛽</mi><mi>𝑢</mi></math><math><mo form="infix" lspace="0em" stretchy="false">⇒</mo><mi>𝑢</mi><mrow><mo>(</mo><mi>𝑡</mi><mo>)</mo></mrow><mo>≤</mo><mi>𝑎</mi><msup><mi>𝑒</mi><mrow><msubsup><mo lspace="0em">∫</mo><mn>0</mn><mi>𝑡</mi></msubsup><mi>𝛽</mi></mrow></msup></math></span>
+<span data-f="chernoff"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>≥</mo><mi>𝑎</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msub><mo form="prefix" lspace="0em" rspace="0.16666666666666666em">inf</mo><mrow><mi>𝜆</mi><mo lspace="0em" rspace="0em">></mo><mn>0</mn></mrow></msub><msup><mi>𝑒</mi><mrow><mo>−</mo><mi>𝜆</mi><mi>𝑎</mi></mrow></msup><mi>𝔼</mi><msup><mi>𝑒</mi><mrow><mi>𝜆</mi><mi>𝑋</mi></mrow></msup></math></span>
+<span data-f="multi-chebyshev"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mrow><mo>‖</mo><mrow><mi>𝑋</mi><mo>−</mo><mi>𝜇</mi></mrow><mo>‖</mo></mrow><msup><mi mathvariant="normal">Σ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup></msub><mo>≥</mo><mi>𝑡</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mi>𝑛</mi><msup><mi>𝑡</mi><mn>2</mn></msup></mfrac></math></span>
+<span data-f="gauss"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mo stretchy="false">|</mo><mi>𝑋</mi><mo>−</mo><mi>𝑚</mi><mo lspace="0em" rspace="0em">|</mo><mo>≥</mo><mi>𝑘</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mrow><mn>4</mn><msup><mi>𝜏</mi><mn>2</mn></msup></mrow><mrow><mn>9</mn><msup><mi>𝑘</mi><mn>2</mn></msup></mrow></mfrac></math></span>
+<span data-f="vysochanskij-petunin"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mo stretchy="false">|</mo><mi>𝑋</mi><mo>−</mo><mi>𝜇</mi><mo lspace="0em" rspace="0em">|</mo><mo>≥</mo><mi>𝜆</mi><mi>𝜎</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mn>4</mn><mrow><mn>9</mn><msup><mi>𝜆</mi><mn>2</mn></msup></mrow></mfrac></math></span>
+<span data-f="kolmogorov"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mo lspace="0em" rspace="0em">max</mo><mrow><mi>𝑘</mi><mo lspace="0em" rspace="0em">≤</mo><mi>𝑛</mi></mrow></msub><mo lspace="0em" rspace="0em">|</mo><msub><mi>𝑆</mi><mi>𝑘</mi></msub><mo lspace="0em" rspace="0em">|</mo><mo>≥</mo><mi>𝜆</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mrow><mo lspace="0em" rspace="0em">Var</mo><mrow><mo>(</mo><msub><mi>𝑆</mi><mi>𝑛</mi></msub><mo>)</mo></mrow></mrow><msup><mi>𝜆</mi><mn>2</mn></msup></mfrac></math></span>
+<span data-f="ville"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mo lspace="0em" rspace="0.16666666666666666em">sup</mo><mi>𝑛</mi></msub><msub><mi>𝑋</mi><mi>𝑛</mi></msub><mo>≥</mo><mi>𝑐</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mrow><mi>𝔼</mi><msub><mi>𝑋</mi><mn>0</mn></msub></mrow><mi>𝑐</mi></mfrac></math></span>
+<span data-f="stochastic-gronwall"><math><msup><mrow><mi>𝔼</mi><mrow><mo>(</mo><mrow><mo lspace="0em" rspace="0.16666666666666666em">sup</mo><mi>𝑋</mi></mrow><mo>)</mo></mrow></mrow><mi>𝑝</mi></msup></math><math><mo form="infix" lspace="0em">≤</mo><msub><mi>𝑐</mi><mi>𝑝</mi></msub><msup><mi>𝑒</mi><mrow><mi>𝑝</mi><mo form="prefix">∫</mo><mi>𝜓</mi></mrow></msup></math><math><mo form="infix" lspace="0em" rspace="0.2222222222222222em">⋅</mo><msup><mrow><mo>(</mo><mrow><mi>𝔼</mi><mo form="prefix" lspace="0.16666666666666666em" rspace="0.16666666666666666em">sup</mo><mi>𝐻</mi></mrow><mo>)</mo></mrow><mi>𝑝</mi></msup></math></span>
+<span data-f="bennett"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑆</mi><mo>≥</mo><mi>𝑡</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mo form="prefix" lspace="0em" rspace="0em">exp</mo><mrow><mo>(</mo><mrow><mo>−</mo><mfrac><msup><mi>𝜎</mi><mn>2</mn></msup><msup><mi>𝑏</mi><mn>2</mn></msup></mfrac><mi>ℎ</mi><mrow><mo>(</mo><mfrac><mrow><mi>𝑏</mi><mi>𝑡</mi></mrow><msup><mi>𝜎</mi><mn>2</mn></msup></mfrac><mo>)</mo></mrow></mrow><mo>)</mo></mrow></math></span>
+<span data-f="bernstein"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑆</mi><mo>≥</mo><mi>𝑡</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mo form="prefix" lspace="0em" rspace="0em">exp</mo><mrow><mo>(</mo><mrow><mo>−</mo><mfrac><msup><mi>𝑡</mi><mn>2</mn></msup><mrow><mn>2</mn><mrow><mo>(</mo><mrow><msup><mi>𝜎</mi><mn>2</mn></msup><mo lspace="0em" rspace="0em">+</mo><mi>𝑏</mi><mi>𝑡</mi><mi>/</mi><mn>3</mn></mrow><mo>)</mo></mrow></mrow></mfrac></mrow><mo>)</mo></mrow></math></span>
+<span data-f="hoeffding"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mi>𝑆</mi><mi>𝑛</mi></msub><mo>−</mo><mi>𝔼</mi><msub><mi>𝑆</mi><mi>𝑛</mi></msub><mo>≥</mo><mi>𝑡</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mo form="prefix" lspace="0em" rspace="0em">exp</mo><mrow><mo>(</mo><mrow><mo>−</mo><mfrac><mrow><mn>2</mn><msup><mi>𝑡</mi><mn>2</mn></msup></mrow><mrow><mo lspace="0em">∑</mo><msup><mrow><mo>(</mo><mrow><msub><mi>𝑏</mi><mi>𝑖</mi></msub><mo lspace="0em" rspace="0em">−</mo><msub><mi>𝑎</mi><mi>𝑖</mi></msub></mrow><mo>)</mo></mrow><mn>2</mn></msup></mrow></mfrac></mrow><mo>)</mo></mrow></math></span>
+<span data-f="khintchine"><math><msub><mrow><mo>‖</mo><mrow><mo lspace="0em">∑</mo><msub><mi>𝜀</mi><mi>𝑖</mi></msub><msub><mi>𝑎</mi><mi>𝑖</mi></msub></mrow><mo>‖</mo></mrow><mi>𝑝</mi></msub></math><math><msub><mo form="infix" lspace="0em">≍</mo><mi>𝑝</mi></msub><msub><mrow><mo>‖</mo><mi>𝑎</mi><mo>‖</mo></mrow><mn>2</mn></msub></math></span>
+<span data-f="marcinkiewicz-zygmund"><math><msub><mrow><mo>‖</mo><mrow><mo lspace="0em">∑</mo><msub><mi>𝑋</mi><mi>𝑖</mi></msub></mrow><mo>‖</mo></mrow><mi>𝑝</mi></msub></math><math><msub><mo form="infix" lspace="0em">≍</mo><mi>𝑝</mi></msub><msub><mrow><mo>‖</mo><msup><mrow><mo>(</mo><mrow><mo lspace="0em">∑</mo><msubsup><mi>𝑋</mi><mi>𝑖</mi><mn>2</mn></msubsup></mrow><mo>)</mo></mrow><mrow><mn>1</mn><mi>/</mi><mn>2</mn></mrow></msup><mo>‖</mo></mrow><mi>𝑝</mi></msub></math></span>
+<span data-f="azuma"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mi>𝑋</mi><mi>𝑛</mi></msub><mo>−</mo><msub><mi>𝑋</mi><mn>0</mn></msub><mo>≥</mo><mi>𝑡</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mo form="prefix" lspace="0em" rspace="0em">exp</mo><mrow><mo>(</mo><mrow><mo>−</mo><mfrac><msup><mi>𝑡</mi><mn>2</mn></msup><mrow><mn>2</mn><mo form="prefix">∑</mo><msubsup><mi>𝑐</mi><mi>𝑘</mi><mn>2</mn></msubsup></mrow></mfrac></mrow><mo>)</mo></mrow></math></span>
+<span data-f="mcdiarmid"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑓</mi><mo>−</mo><mi>𝔼</mi><mi>𝑓</mi><mo>≥</mo><mi>𝑡</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mo form="prefix" lspace="0em" rspace="0em">exp</mo><mrow><mo>(</mo><mrow><mo>−</mo><mfrac><mrow><mn>2</mn><msup><mi>𝑡</mi><mn>2</mn></msup></mrow><mrow><mo lspace="0em">∑</mo><msubsup><mi>𝑐</mi><mi>𝑖</mi><mn>2</mn></msubsup></mrow></mfrac></mrow><mo>)</mo></mrow></math></span>
+<span data-f="doob-martingale"><math><msub><mi>𝑍</mi><mi>𝑖</mi></msub><mo form="infix" rspace="0em">=</mo></math><math><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑓</mi><mrow><mo>(</mo><mi>𝑋</mi><mo>)</mo></mrow><mo fence="false" stretchy="true" symmetric="true">|</mo><msub><mi>𝑋</mi><mn>1</mn></msub><mo>,</mo><mi>…</mi><mo>,</mo><msub><mi>𝑋</mi><mi>𝑖</mi></msub></mrow><mo>]</mo></mrow></math></span>
+<span data-f="concentration"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mrow><mo>|</mo><mrow><mi>𝑋</mi><mo>−</mo><mi>𝔼</mi><mi>𝑋</mi></mrow><mo>|</mo></mrow><mo>≥</mo><mi>𝑡</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mi>𝜀</mi><mrow><mo>(</mo><mi>𝑡</mi><mo>)</mo></mrow></math></span>
+<span data-f="janson"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mo lspace="0em">⋂</mo><mi>𝑖</mi></msub><msubsup><mi>𝐴</mi><mi>𝑖</mi><mi>𝑐</mi></msubsup></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msup><mi>𝑒</mi><mrow><mo>−</mo><mi>𝜇</mi><mo lspace="0em" rspace="0em">+</mo><mi mathvariant="normal">Δ</mi><mi>/</mi><mn>2</mn></mrow></msup></math></span>
+<span data-f="van-den-berg-kesten"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝐴</mi><mi>□</mi><mi>𝐵</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐴</mi><mo>)</mo></mrow><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐵</mi><mo>)</mo></mrow></math></span>
+<span data-f="gaussian-correlation"><math><mi>𝛾</mi><mrow><mo>(</mo><mrow><mi>𝐾</mi><mo>∩</mo><mi>𝐿</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≥</mo><mi>𝛾</mi><mrow><mo>(</mo><mi>𝐾</mi><mo>)</mo></mrow><mi>𝛾</mi><mrow><mo>(</mo><mi>𝐿</mi><mo>)</mo></mrow></math></span>
+<span data-f="correlation"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝐴</mi><mo>∩</mo><mi>𝐵</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≥</mo><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐴</mi><mo>)</mo></mrow><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐵</mi><mo>)</mo></mrow></math></span>
+<span data-f="berry-esseen"><math><msub><mo lspace="0em" rspace="0em">sup</mo><mi>𝑥</mi></msub><mo lspace="0em" rspace="0em">|</mo><msub><mi>𝐹</mi><mi>𝑛</mi></msub><mrow><mo>(</mo><mi>𝑥</mi><mo>)</mo></mrow><mo>−</mo><mi mathvariant="normal">Φ</mi><mrow><mo>(</mo><mi>𝑥</mi><mo>)</mo></mrow><mo stretchy="false">|</mo></math><math><mo form="infix" lspace="0em">≤</mo><mfrac><mrow><mi>𝐶</mi><mi>𝜌</mi></mrow><mrow><msup><mi>𝜎</mi><mn>3</mn></msup><msqrt><mi>𝑛</mi></msqrt></mrow></mfrac></math></span>
+<span data-f="entropy-power"><math><mi>𝑁</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>+</mo><mi>𝑌</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≥</mo><mi>𝑁</mi><mrow><mo>(</mo><mi>𝑋</mi><mo>)</mo></mrow><mo>+</mo><mi>𝑁</mi><mrow><mo>(</mo><mi>𝑌</mi><mo>)</mo></mrow></math></span>
+<span data-f="vitale"><math><msup><mrow><mo>|</mo><mrow><mi>𝔼</mi><mi>𝐾</mi></mrow><mo>|</mo></mrow><mrow><mn>1</mn><mi>/</mi><mi>𝑛</mi></mrow></msup></math><math><mo form="infix" lspace="0em">≥</mo><mi>𝔼</mi><msup><mrow><mo>|</mo><mi>𝐾</mi><mo>|</mo></mrow><mrow><mn>1</mn><mi>/</mi><mi>𝑛</mi></mrow></msup></math></span>
+<span data-f="lorden"><math><msub><mo lspace="0em" rspace="0.16666666666666666em">sup</mo><mi>𝑡</mi></msub><mi>𝔼</mi><msub><mi>𝑅</mi><mi>𝑡</mi></msub><mo>≤</mo><mfrac><mrow><mi>𝔼</mi><msup><mi>𝑋</mi><mn>2</mn></msup></mrow><mrow><mi>𝔼</mi><mi>𝑋</mi></mrow></mfrac></math></span>
+<span data-f="brs"><math><mi>𝔼</mi><msub><mi>𝑁</mi><mi>𝑛</mi></msub><mrow><mo>(</mo><mi>𝑠</mi><mo>)</mo></mrow><mo>≤</mo><mi>𝑛</mi><mi>𝐹</mi><mrow><mo>(</mo><mi>𝑡</mi><mo>)</mo></mrow><mo rspace="0em">,</mo></math><math><mi>𝑛</mi><msubsup><mo form="prefix">∫</mo><mn>0</mn><mi>𝑡</mi></msubsup><mi>𝑥</mi><mspace width="0.1667em"/><mo form="prefix" lspace="0em" rspace="0em">d</mo><mi>𝐹</mi><mo>=</mo><mi>𝑠</mi></math></span>
+<span data-f="etemadi"><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><msub><mo lspace="0em" rspace="0em">max</mo><mi>𝑘</mi></msub><mo lspace="0em" rspace="0em">|</mo><msub><mi>𝑆</mi><mi>𝑘</mi></msub><mo lspace="0em" rspace="0em">|</mo><mo>≥</mo><mn>3</mn><mi>𝛼</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mn>3</mn><msub><mo form="prefix" lspace="0.16666666666666666em" rspace="0.16666666666666666em">max</mo><mi>𝑘</mi></msub><mi>ℙ</mi><mrow><mo>(</mo><mrow><mo stretchy="false">|</mo><msub><mi>𝑆</mi><mi>𝑘</mi></msub><mo lspace="0em" rspace="0em">|</mo><mo>≥</mo><mi>𝛼</mi></mrow><mo>)</mo></mrow></math></span>
+<span data-f="bobkov"><math><mi>𝐼</mi><mrow><mo>(</mo><mrow><mi>𝔼</mi><mi>𝑓</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><mi>𝔼</mi><msqrt><msup><mrow><mi>𝐼</mi><mrow><mo>(</mo><mi>𝑓</mi><mo>)</mo></mrow></mrow><mn>2</mn></msup><mo>+</mo><mo lspace="0em" rspace="0em">|</mo><mo form="prefix">∇</mo><mi>𝑓</mi><msup><mo stretchy="false">|</mo><mn>2</mn></msup></msqrt></math></span>
+<span data-f="gaussian-isoperimetric"><math><msup><mi mathvariant="normal">Φ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo>(</mo><mrow><mi>𝛾</mi><mrow><mo>(</mo><msub><mi>𝐴</mi><mi>𝜀</mi></msub><mo>)</mo></mrow></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≥</mo><msup><mi mathvariant="normal">Φ</mi><mrow><mo>−</mo><mn>1</mn></mrow></msup><mrow><mo>(</mo><mrow><mi>𝛾</mi><mrow><mo>(</mo><mi>𝐴</mi><mo>)</mo></mrow></mrow><mo>)</mo></mrow><mo>+</mo><mi>𝜀</mi></math></span>
+<span data-f="borell-tis"><math><mi>𝑀</mi><mo>=</mo><msub><mo form="prefix" lspace="0em" rspace="0.16666666666666666em">sup</mo><mi>𝑡</mi></msub><msub><mi>𝑓</mi><mi>𝑡</mi></msub></math><math><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑀</mi><mo>−</mo><mi>𝔼</mi><mi>𝑀</mi><mo>></mo><mi>𝑢</mi></mrow><mo>)</mo></mrow></math><math><mo form="infix" lspace="0em">≤</mo><msup><mi>𝑒</mi><mrow><mo>−</mo><msup><mi>𝑢</mi><mn>2</mn></msup><mi>/</mi><mn>2</mn><msup><mi>𝜎</mi><mn>2</mn></msup></mrow></msup></math></span>
+<!-- /bound-formulas -->
+</div>
+<script type="application/json" id="bounds-data">
+{"nodes":[
+{"id":"axioms","t":"Probability axioms","n":"Probability axioms","f":["PP(union.big_i A_i)","= sum_i PP(A_i)"],"d":"and linearity, monotonicity of expectation","c":2.5,"r":0,"l":1,"k":"outline"},
+{"id":"jensen","t":"Jensen's","n":"Jensen's inequality","f":"phi(EE X) <= EE phi(X)","d":"φ(E[X]) ≤ E[φ(X)] for convex φ","c":1,"r":1,"l":1,"k":"start"},
+{"id":"boole","t":"Boole's (union bound)","n":"Boole's inequality (union bound)","f":["PP(union.big_i A_i)","<= sum_i PP(A_i)"],"d":"P(∪A) ≤ ΣP(A), by subadditivity","c":2.5,"r":1,"l":1,"k":"start"},
+{"id":"markov","t":"Markov's","n":"Markov's inequality","f":["PP(X >= a)","<= (EE X)/a"],"d":"P(X ≥ a) ≤ E[X]/a for X ≥ 0","c":4,"r":1,"l":1,"k":"start"},
+{"id":"gibbs","t":"Gibbs'","n":"Gibbs' inequality","f":["-sum p_i log p_i","<= -sum p_i log q_i"],"d":"Jensen on −log gives KL ≥ 0","c":0,"r":3,"l":1},
+{"id":"pinsker","t":"Pinsker's","n":"Pinsker's inequality","f":["delta(P, Q)","<= sqrt(1/2 D(P || Q))"],"d":"log-sum reduces it to two outcomes","c":1,"r":3,"l":2},
+{"id":"bretagnolle-huber","t":"Bretagnolle–Huber","n":"Bretagnolle–Huber inequality","f":["delta(P, Q)","<= sqrt(1 - e^(-D(P || Q)))"],"d":"Jensen on the log, + Cauchy–Schwarz","c":0,"r":2,"l":2},
+{"id":"ross","t":"Ross's conjecture","n":"Ross's conjecture","f":["EE W_\"varying\"",">= EE W_\"steady\""],"d":"convex ordering: variable arrivals wait longer","c":0,"r":4,"l":3},
+{"id":"holder","t":"Hölder's","n":"Hölder's inequality","f":["EE abs(X Y)","<= norm(X)_p norm(Y)_q"],"d":"convexity of exp (Young), then integrate","c":1,"r":4,"l":2},
+{"id":"hoeffding-lemma","t":"Hoeffding's lemma","n":"Hoeffding's lemma","f":["EE e^(lambda (X - EE X))","<= e^(lambda^2 (b - a)^2 \\/ 8)"],"d":"convexity of exp bounds the MGF","c":2,"r":3,"l":2},
+{"id":"talagrand","t":"Talagrand's concentration","n":"Talagrand's concentration inequality","f":["PP(A) PP(A_t^c)","<= e^(-t^2 \\/ 4)"],"d":"induct with Hölder, finish with Markov","c":0,"r":5,"l":3},
+{"id":"cauchy-schwarz","t":"Cauchy–Schwarz","n":"Cauchy–Schwarz inequality","f":["(EE X Y)^2","<= EE X^2 EE Y^2"],"d":"Hölder at p = q = 2","c":1,"r":5,"l":1},
+{"id":"titu","t":"Titu's lemma","n":"Titu's lemma","f":"sum a_i^2/b_i >= (sum a_i)^2/(sum b_i)","d":"Cauchy–Schwarz in fraction form","c":0,"r":6,"l":1},
+{"id":"cheeger","t":"Cheeger bound","n":"Cheeger bound","f":"h^2/2 <= lambda_2 <= 2 h","d":"spectral gap from conductance","c":1,"r":6,"l":3},
+{"id":"kunita-watanabe","t":"Kunita–Watanabe","n":"Kunita–Watanabe inequality","f":["|⟨M, N⟩_t|^2","<= ⟨M⟩_t ⟨N⟩_t"],"d":"applied to quadratic covariation","c":2,"r":6,"l":3},
+{"id":"second-moment","t":"Second moment method","n":"Second moment method","f":["PP(X > 0)",">= (EE X)^2/(EE X^2)"],"d":"P(X > 0) ≥ E[X]²/E[X²]","c":1,"r":7,"l":1},
+{"id":"chung-erdos","t":"Chung–Erdős","n":"Chung–Erdős inequality","f":["PP(union.big_i A_i)",">= (sum_i PP(A_i))^2/(sum_(i,j) PP(A_i inter A_j))"],"d":"X counts which events occur","c":0.5,"r":8,"l":2},
+{"id":"paley-zygmund","t":"Paley–Zygmund","n":"Paley–Zygmund inequality","f":["PP(X > theta EE X)",">= (1 - theta)^2 (EE X)^2/(EE X^2)"],"d":"same proof, for X > θE[X]","c":1.5,"r":8,"l":2},
+{"id":"frechet","t":"Fréchet","n":"Fréchet inequalities","f":["PP(A) + PP(B) - 1","<= PP(A inter B)"],"d":"union bound on A and on its complement","c":1.5,"r":2,"l":1},
+{"id":"le-cam","t":"Le Cam's theorem","n":"Le Cam's theorem","f":["d_\"TV\" (S_n, \"Po\"_lambda)","<= sum_i p_i^2"],"d":"couple each term to a Poisson, sum the errors","c":2.5,"r":2,"l":2},
+{"id":"sanov","t":"Sanov's theorem","n":"Sanov's theorem","f":["PP(hat(P)_n in E)","<= (n + 1)^(abs(cal(X)))","dot e^(-n D(P^* || Q))"],"d":"union bound over empirical types","c":3.5,"r":2,"l":2},
+{"id":"hsu-robbins-erdos","t":"Hsu–Robbins–Erdős","n":"Hsu–Robbins–Erdős theorem","f":["sum_n PP(abs(S_n) > n epsilon) < oo","<=> EE X = 0,","EE X^2 < oo"],"d":"truncate, 4th-moment Markov, + Boole","c":3,"r":3,"l":3},
+{"id":"eaton","t":"Eaton's","n":"Eaton's inequality","f":["PP(|S| > t)","<= 2 inf_(c < t) (EE(Z - c)_+^3)/(t - c)^3"],"d":"Markov on convex moments, Gaussian comparison","c":4,"r":3,"l":3},
+{"id":"cantelli","t":"Cantelli's","n":"Cantelli's inequality","f":["PP(X - mu >= lambda)","<= sigma^2/(sigma^2 + lambda^2)"],"d":"Markov on (X − μ + u)², best shift u","c":5,"r":3,"l":1},
+{"id":"chebyshev","t":"Chebyshev's","n":"Chebyshev's inequality","f":["PP(|X - mu| >= k sigma)","<= 1/k^2"],"d":"Markov on (X − μ)²","c":3,"r":4,"l":1},
+{"id":"doob","t":"Doob's martingale","n":"Doob's martingale inequality","f":["PP(max_(k <= n) X_k >= lambda)","<= (EE X_n^+)/lambda"],"d":"stop at first crossing, then Markov","c":4,"r":4,"l":2},
+{"id":"lenglart","t":"Lenglart's","n":"Lenglart's inequality","f":["PP(sup_t X_t >= c)","<= d/c + PP(A_oo >= d)"],"d":"stop the dominating process, then Markov","c":5,"r":4,"l":3},
+{"id":"gronwall","t":"Grönwall's","n":"Grönwall's inequality","f":["u(t) <= a + integral_0^t beta u","=> u(t) <= a e^(integral_0^t beta)"],"d":"integrating factor, no probability needed","c":4,"r":5,"l":2},
+{"id":"chernoff","t":"Chernoff bound","n":"Chernoff bound","f":["PP(X >= a)","<= inf_(lambda > 0) e^(-lambda a) EE e^(lambda X)"],"d":"Markov on exp(λX), best λ","c":4,"r":7,"l":2},
+{"id":"multi-chebyshev","t":"Multidimensional Chebyshev","n":"Multidimensional Chebyshev inequality","f":["PP(norm(X - mu)_(Sigma^(-1)) >= t)","<= n/t^2"],"d":"use Mahalanobis distance","c":2,"r":5,"l":2},
+{"id":"gauss","t":"Gauss's","n":"Gauss's inequality","f":["PP(|X - m| >= k)","<= (4 tau^2)/(9 k^2)"],"d":"sharper if unimodal, measured from the mode","c":3,"r":5,"l":2},
+{"id":"vysochanskij-petunin","t":"Vysochanskij–Petunin","n":"Vysochanskij–Petunin inequality","f":["PP(|X - mu| >= lambda sigma)","<= 4/(9 lambda^2)"],"d":"unimodal, any centre point","c":3,"r":6,"l":2},
+{"id":"kolmogorov","t":"Kolmogorov's","n":"Kolmogorov's inequality","f":["PP(max_(k <= n) |S_k| >= lambda)","<= (Var(S_n))/lambda^2"],"d":"Doob on Sₙ², a submartingale","c":4,"r":6,"l":2},
+{"id":"ville","t":"Ville's","n":"Ville's inequality","f":["PP(sup_n X_n >= c)","<= (EE X_0)/c"],"d":"infinite horizon, nonneg. supermartingale","c":5,"r":6,"l":2},
+{"id":"stochastic-gronwall","t":"Stochastic Gronwall","n":"Stochastic Gronwall inequality","f":["EE(sup X)^p","<= c_p e^(p integral psi)","dot (EE sup H)^p"],"d":"Grönwall with a martingale term","c":5,"r":5,"l":3},
+{"id":"bennett","t":"Bennett's","n":"Bennett's inequality","f":["PP(S >= t)","<= exp(-sigma^2/b^2 h((b t)/sigma^2))"],"d":"bound the MGF using variance","c":4,"r":8,"l":2},
+{"id":"bernstein","t":"Bernstein","n":"Bernstein inequalities","f":["PP(S >= t)","<= exp(-t^2/(2 (sigma^2 + b t \\/ 3)))"],"d":"looser, simpler form of Bennett","c":4,"r":9,"l":2},
+{"id":"hoeffding","t":"Hoeffding's","n":"Hoeffding's inequality","f":["PP(S_n - EE S_n >= t)","<= exp(-(2 t^2)/(sum (b_i - a_i)^2))"],"d":"Chernoff + Hoeffding's lemma per term","c":3,"r":8,"l":2},
+{"id":"khintchine","t":"Khintchine","n":"Khintchine inequality","f":["norm(sum epsilon_i a_i)_p","attach(asymp, br: p) norm(a)_2"],"d":"integrate sub-Gaussian tail, + Hölder","c":2,"r":9,"l":2},
+{"id":"marcinkiewicz-zygmund","t":"Marcinkiewicz–Zygmund","n":"Marcinkiewicz–Zygmund inequality","f":["norm(sum X_i)_p","attach(asymp, br: p) norm((sum X_i^2)^(1\\/2))_p"],"d":"symmetrise, then Khintchine","c":2,"r":10,"l":3},
+{"id":"azuma","t":"Azuma's","n":"Azuma's inequality","f":["PP(X_n - X_0 >= t)","<= exp(-t^2/(2 sum c_k^2))"],"d":"same argument on martingale differences","c":3,"r":9,"l":2},
+{"id":"mcdiarmid","t":"McDiarmid's","n":"McDiarmid's inequality","f":["PP(f - EE f >= t)","<= exp(-(2 t^2)/(sum c_i^2))"],"d":"Azuma on the Doob martingale of f(X)","c":3,"r":10,"l":2},
+{"id":"doob-martingale","t":"Doob martingale","n":"Doob martingale","f":["Z_i =","EE[f(X) mid(|) X_1, ..., X_i]"],"d":"construction: E[f | first i inputs]","c":4,"r":10,"l":2},
+{"id":"concentration","t":"Concentration inequality","n":"Concentration inequality","f":["PP(abs(X - EE X) >= t)","<= epsilon(t)"],"d":"umbrella name for tail bounds in this branch","c":5,"r":1,"l":2,"k":"outline"},
+{"id":"janson","t":"Janson","n":"Janson inequality","f":["PP(inter.big_i A_i^c)","<= e^(-mu + Delta \\/ 2)"],"d":"Harris inequality + Jensen, then Chernoff","c":0,"r":11.55,"l":3,"g":"corr"},
+{"id":"van-den-berg-kesten","t":"Van den Berg–Kesten","n":"Van den Berg–Kesten inequality","f":["PP(A □ B)","<= PP(A) PP(B)"],"d":"disjoint occurrence, reverse of Harris","c":1,"r":11.55,"l":3,"g":"corr"},
+{"id":"gaussian-correlation","t":"Gaussian correlation","n":"Gaussian correlation inequality","f":["gamma(K inter L)",">= gamma(K) gamma(L)"],"d":"symmetric convex sets, Royen's proof","c":2,"r":11.55,"l":3,"g":"corr"},
+{"id":"correlation","t":"Correlation inequality","n":"Correlation inequality","f":["PP(A inter B)",">= PP(A) PP(B)"],"d":"umbrella name (FKG, Harris and kin)","c":1,"r":12.55,"l":2,"k":"outline","g":"corr"},
+{"id":"berry-esseen","t":"Berry–Esseen theorem","n":"Berry–Esseen theorem","f":["sup_x |F_n (x) - Phi(x)|","<= (C rho)/(sigma^3 sqrt(n))"],"d":"Fourier smoothing of the CLT","c":3,"r":11.55,"l":3,"g":"outside"},
+{"id":"entropy-power","t":"Entropy power","n":"Entropy power inequality","f":["N(X + Y)",">= N(X) + N(Y)"],"d":"Fisher information, de Bruijn identity","c":4,"r":11.55,"l":3,"g":"outside"},
+{"id":"vitale","t":"Vitale's Brunn–Minkowski","n":"Vitale's random Brunn–Minkowski inequality","f":["abs(EE K)^(1\\/n)",">= EE abs(K)^(1\\/n)"],"d":"Brunn–Minkowski + law of large numbers","c":5,"r":11.55,"l":3,"g":"outside"},
+{"id":"lorden","t":"Lorden's","n":"Lorden's inequality","f":"sup_t EE R_t <= (EE X^2)/(EE X)","d":"renewal theory, bounds the overshoot","c":3,"r":12.55,"l":3,"g":"outside"},
+{"id":"brs","t":"BRS-inequality","n":"BRS inequality","f":["EE N_n (s) <= n F(t),","n integral_0^t x dif F = s"],"d":"optimal threshold on expected counts","c":4,"r":12.55,"l":3,"g":"outside"},
+{"id":"etemadi","t":"Etemadi's","n":"Etemadi's inequality","f":["PP(max_k |S_k| >= 3 alpha)","<= 3 max_k PP(|S_k| >= alpha)"],"d":"split at first crossing, triangle inequality","c":5,"r":12.55,"l":2,"g":"outside"},
+{"id":"bobkov","t":"Bobkov's","n":"Bobkov's inequality","f":["I(EE f)","<= EE sqrt(I(f)^2 + |nabla f|^2)"],"d":"two-point inequality + CLT","c":1.5,"r":14.1,"l":3,"g":"gauss"},
+{"id":"gaussian-isoperimetric","t":"Gaussian isoperimetric","n":"Gaussian isoperimetric inequality","f":["Phi^(-1)(gamma(A_epsilon))",">= Phi^(-1)(gamma(A)) + epsilon"],"d":"Bobkov on indicator functions","c":2.5,"r":14.1,"l":3,"g":"gauss"},
+{"id":"borell-tis","t":"Borell–TIS","n":"Borell–TIS inequality","f":["M = sup_t f_t","PP(M - EE M > u)","<= e^(-u^2 \\/ 2 sigma^2)"],"d":"isoperimetry on the supremum","c":3.5,"r":14.1,"l":3,"g":"gauss"}],
+"edges":[
+["axioms","jensen"],
+["axioms","boole"],
+["axioms","markov"],
+["jensen","gibbs","",0.5],
+["jensen","pinsker","",0.5],
+["jensen","bretagnolle-huber"],
+["jensen","ross","dash",0.5],
+["jensen","holder","",0.5],
+["jensen","hoeffding-lemma","",0.5],
+["holder","talagrand"],
+["holder","cauchy-schwarz"],
+["cauchy-schwarz","titu"],
+["cauchy-schwarz","cheeger"],
+["cauchy-schwarz","kunita-watanabe"],
+["cauchy-schwarz","second-moment","",1.5],
+["second-moment","chung-erdos"],
+["second-moment","paley-zygmund","dash"],
+["boole","frechet"],
+["boole","le-cam"],
+["boole","sanov"],
+["markov","hsu-robbins-erdos","",4.5],
+["markov","eaton","",4.5],
+["markov","cantelli","",4.5],
+["markov","chebyshev","",4.5],
+["markov","doob","",4.5],
+["markov","lenglart","",4.5],
+["markov","chernoff","",5.5],
+["chebyshev","multi-chebyshev"],
+["chebyshev","gauss","dash"],
+["gauss","vysochanskij-petunin","dash"],
+["doob","kolmogorov","",3.5],
+["doob","ville","",3.5],
+["lenglart","stochastic-gronwall"],
+["gronwall","stochastic-gronwall","dash"],
+["chernoff","bennett"],
+["chernoff","hoeffding"],
+["bennett","bernstein"],
+["hoeffding-lemma","hoeffding","",2.5],
+["hoeffding","khintchine"],
+["hoeffding","azuma"],
+["khintchine","marcinkiewicz-zygmund"],
+["azuma","mcdiarmid"],
+["doob-martingale","mcdiarmid"],
+["janson","correlation","kin"],
+["van-den-berg-kesten","correlation","kin"],
+["gaussian-correlation","correlation","kin"],
+["bobkov","gaussian-isoperimetric"],
+["gaussian-isoperimetric","borell-tis"]],
+"groups":[
+{"id":"corr","label":"Correlation: how events help or hinder each other"},
+{"id":"outside","label":"Proved from outside this list"},
+{"id":"gauss","label":"Gaussian measure"}]}
+</script>
+</section>
+
+<!-- bound-articles: generated by tools/build-articles.py from docs/bounds/*.typ. Don't edit by hand: changes are overwritten. -->
+<!-- /bound-articles -->
 
 <section class="page article" id="page-resetting" data-parent="research" hidden>
   <a class="back-link" href="#research">&larr; Research</a>

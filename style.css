@@ -590,3 +590,137 @@ mover[accent="true" i] > :first-child{font-feature-settings: "dtls";}
 mover.dotted[accent="true" i] > :first-child{font-feature-settings: "dtls" 0;}
 munder > :nth-child(2),munderover > :nth-child(2){math-shift: compact}
 munder[accentunder="true" i] > :not(:first-child),mover[accent="true" i] > :not(:first-child){math-depth: inherit;math-style: inherit;math-shift: inherit;}
+
+/* Probability Bounds: a tech tree that grows down the page (script in index.html). It is drawn at a fixed size in
+   .btree-world and scaled to the card. Entries are small glass panes showing a formula; the panel docks at the bottom. */
+:root{--b-anc:#5aa2ff;--b-desc:#c58bff;--b-edge:#8f949e;--b-start:linear-gradient(160deg,#3a7bf0,#1f55c4);--b-node:rgba(18,20,26,.55);--b-dock:rgba(16,18,24,.97)}
+:root[data-theme="light"]{--b-anc:#1d63d8;--b-desc:#8a3fd6;--b-edge:#8a92a3;--b-node:rgba(255,255,255,.6);--b-dock:rgba(255,255,255,.97)}
+/* How advanced an entry is. Each .lvN element gets its color as --lv. */
+.lv1{--lv:#35d07f}.lv2{--lv:#ffd23f}.lv3{--lv:#ff5a5f}
+:root[data-theme="light"] .lv1{--lv:#1c9a54}:root[data-theme="light"] .lv2{--lv:#dba400}:root[data-theme="light"] .lv3{--lv:#d92f3a}
+.card .bounds-intro{font-size:17px;color:var(--muted)}
+.bounds-intro strong{color:var(--fg)}
+.bounds{margin:8px 0 18px}
+/* The search box sits at the right end of the title's line; its results drop over the page. */
+.bounds-head{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 20px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.card .bounds-head h2{margin:0;padding:0;border:0}
+.bfind{position:relative;flex:none;width:150px;transition:width .3s cubic-bezier(.2,.8,.2,1)}
+.bfind:focus-within{width:250px}
+.bfind svg{position:absolute;left:11px;top:9px;width:14px;height:14px;fill:none;stroke:var(--faint);stroke-width:2.2;stroke-linecap:round;pointer-events:none}
+.bfind input{display:block;width:100%;height:32px;padding:0 12px 1px 32px;border:1px solid var(--tile-edge);border-radius:999px;background:var(--chip-bg);box-shadow:var(--tile-shadow);color:var(--fg);font:inherit;font-size:14px;outline:none;transition:border-color .2s,background .2s}
+.bfind input::placeholder{color:var(--faint);opacity:1}
+.bfind input:hover{background:var(--pane-hover)}
+.bfind input:focus{border-color:var(--faint);background:var(--pane-hover)}
+.card .bfind ul[hidden]{display:none}
+.card .bfind ul{position:absolute;top:calc(100% + 7px);right:0;width:100%;max-height:222px;margin:0;padding:5px;overflow-y:auto;scrollbar-width:thin;list-style:none;border:1px solid var(--tile-edge);border-radius:13px;
+  background:#14161c;box-shadow:var(--tile-shadow),0 18px 40px -12px rgba(0,0,0,.55);animation:term-in .2s ease-out}
+:root[data-theme="light"] .card .bfind ul{background:#fff}
+.card .bfind li{display:flex;align-items:baseline;gap:9px;margin:0;padding:5px 9px;border-radius:8px;font-size:14px;line-height:1.35;color:var(--muted);cursor:pointer}
+.bfind li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--lv)}
+.bfind li[aria-selected="true"]{background:color-mix(in srgb,var(--fg) 10%,transparent);color:var(--fg)}
+.bfind li.none{color:var(--faint);cursor:default}
+.bfind li.none::before{display:none}
+.card .bounds-legend{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 14px;padding:0 2px;color:var(--faint)}
+.card .bounds-legend li{display:flex;align-items:center;gap:7px;margin:0;font-size:13.5px;line-height:1.4}
+.bounds-legend svg{width:30px;height:10px;fill:none;stroke:var(--b-edge);stroke-width:1.5}
+.bounds-legend svg .head{fill:var(--b-edge);stroke:none}
+.bounds-legend i{width:18px;height:11px;border-radius:3px}
+.bounds-legend .lg-start{background:var(--b-start)}
+.bounds-legend .lg-outline{border:1.5px solid var(--fg)}
+.bounds-legend .lg-article{width:9px;height:11px;border-radius:0;background:var(--fg);clip-path:polygon(0 0,60% 0,100% 32%,100% 100%,0 100%)}
+.bounds-legend .lg-levels i{width:10px;height:10px;margin-left:5px;border:2.5px solid var(--lv);border-radius:50%}
+
+/* This page's card is wider than the others': it takes some of the free space on the right (up to the theme button) on big
+   windows, and some of the page margins on small ones, so the tree fits without scrolling sideways. */
+@media(min-width:769px){main.card:has(>#page-bounds:not([hidden])){margin-right:calc(-1*clamp(0px,50vw - 700px,140px))}}
+@media(min-width:769px) and (max-width:1250px){main.card:has(>#page-bounds:not([hidden])){margin:0 -16px 0 -16px}}
+.btree{margin:0 -30px;overflow:hidden;scrollbar-width:thin}
+.btree.pan{overflow-x:auto}
+.btree-size{position:relative;margin:0 auto}
+.btree-world{position:absolute;left:0;top:0;transform-origin:0 0}
+.btree-edges{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.btree-edges path{fill:none;stroke:var(--b-edge);stroke-width:1.6;transition:opacity .5s}
+.btree-edges .solid,.btree-edges .dash{marker-end:url(#bm-arrow)}
+.btree-edges .dash{stroke-dasharray:5 4}
+.btree-edges marker path{fill:var(--b-edge);stroke:none}
+.btree-edges marker.anc path{fill:var(--b-anc)}
+.btree-edges marker.desc path{fill:var(--b-desc)}
+.btree-edges .lit path{stroke-width:2.6}
+.btree-edges .lit .anc{stroke:var(--b-anc);marker-end:url(#bm-arrow-anc)}
+.btree-edges .lit .desc{stroke:var(--b-desc);marker-end:url(#bm-arrow-desc)}
+.btree-edges .lit .kin{marker-end:none}
+/* Sparks run down the lit branches, from cause to consequence. */
+.btree-edges .lit .spark{stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:1 45;marker-end:none;animation:b-spark 1.3s linear infinite}
+@keyframes b-spark{from{stroke-dashoffset:46}}
+.btree-edges .base{transition:opacity .3s}
+.btree.lit .btree-edges .base{opacity:.25}
+.bgroup{position:absolute;border:1px solid var(--tile-edge);border-radius:18px;background:var(--chip-bg)}
+.bgroup span{position:absolute;left:6px;bottom:100%;margin-bottom:7px;font-size:14px;font-weight:600;white-space:nowrap;color:var(--muted)}
+
+.bnode{position:absolute;translate:-50% -50%;padding:6px 5px 5px;display:flex;flex-direction:column;align-items:center;
+  border:1px solid var(--tile-edge);border-radius:13px;background:var(--tile-bg),var(--b-node);box-shadow:var(--tile-shadow);
+  color:var(--fg);font:inherit;text-align:center;cursor:pointer;transition:opacity .5s,border-color .2s,box-shadow .2s,transform .35s cubic-bezier(.34,1.5,.64,1)}
+.bf{flex:1;min-height:0;position:relative;width:100%}
+.bf>span{position:absolute;left:50%;top:50%;translate:-50% -50%;scale:.54;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:28px;line-height:1.15;white-space:nowrap}
+.bnode small{flex:none;font-size:11px;line-height:15px;color:var(--muted);white-space:nowrap}
+.bnode:hover{transform:translateY(-2px) scale(1.04);z-index:2}
+.bnode:focus-visible{outline:2px solid var(--fg);outline-offset:7px}
+.bnode.start{background:var(--b-start);border-color:rgba(255,255,255,.4);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 26px -4px rgba(58,123,240,.75)}
+.bnode.start small{color:rgba(255,255,255,.85)}
+.bnode.outline{background:transparent;box-shadow:none;border:1.5px solid var(--fg)}
+.bnode.has-article::after{content:"";position:absolute;top:7px;right:7px;width:8px;height:10px;background:currentColor;clip-path:polygon(0 0,60% 0,100% 32%,100% 100%,0 100%)}
+.btree.lit .bnode{opacity:.3}
+.btree.lit .bnode:is(.on,.anc,.desc){opacity:1}
+.btree .bnode.anc{border-color:var(--b-anc);box-shadow:0 0 0 1px var(--b-anc),0 0 18px -4px var(--b-anc)}
+.btree .bnode.desc{border-color:var(--b-desc);box-shadow:0 0 0 1px var(--b-desc),0 0 18px -4px var(--b-desc)}
+.btree .bnode.on{border-color:var(--lv);z-index:2}
+/* The ring around the entry under the mouse (or the selected one): green, yellow or red for how advanced it is. */
+.bnode::before{content:"";position:absolute;inset:-6px;border:3px solid var(--lv);border-radius:18px;box-shadow:0 0 16px -1px var(--lv),inset 0 0 10px -3px var(--lv);opacity:0;scale:1.12;transition:opacity .18s,scale .28s cubic-bezier(.34,1.6,.64,1);pointer-events:none}
+.bnode.on::before{opacity:1;scale:1}
+.btree .bnode.unseen{opacity:0;transform:translateY(-22px) scale(.85)}
+.btree-edges .base path.unseen{opacity:0}
+
+/* The panel sticks to the bottom of the window while the tree scrolls behind it. */
+.bdetail{position:sticky;bottom:12px;z-index:3;margin-top:14px;padding:14px 20px 16px;max-height:52vh;overflow:auto;border:1px solid var(--tile-edge);border-radius:16px;
+  background:var(--b-dock);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);box-shadow:var(--tile-shadow),0 18px 50px -12px rgba(0,0,0,.55);animation:term-in .3s cubic-bezier(.34,1.3,.64,1)}
+.bdetail[hidden]{display:none}
+.bd-close{position:absolute;top:8px;right:10px;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--faint);font-size:22px;line-height:1;cursor:pointer}
+.bd-close:hover{color:var(--fg);background:var(--pane-hover)}
+.bd-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 28px;margin:0 34px 8px 0}
+.bd-formula{display:flex;flex-wrap:wrap;align-items:center;gap:4px .35em;font-size:20px}
+.card .bdetail p{font-size:15.5px;margin:0}
+.card .bdetail .bd-kind{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.card .bdetail .bd-kind.start{color:var(--b-anc)}
+.bd-level{display:inline-flex;align-items:center;gap:6px;margin-left:14px;color:var(--fg)}
+.bd-level::before{content:"";width:9px;height:9px;border:2.5px solid var(--lv);border-radius:50%}
+.card .bdetail h3{margin:0;font-size:21px}
+.card .bdetail .bd-note{color:var(--muted);margin-bottom:10px}
+.bd-note span{display:inline-block;margin-right:8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.bdetail dl{display:flex;flex-direction:column;gap:7px;margin:0 0 12px}
+.bdetail dl div{display:flex;gap:12px;align-items:baseline}
+.bdetail dt{flex:none;width:92px;font-size:13px;color:var(--faint)}
+.bdetail dd{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bd-chip{padding:2px 11px;border:1px solid var(--tile-edge);border-radius:999px;background:var(--chip-bg);color:var(--fg);font:inherit;font-size:14px;cursor:pointer}
+.bd-chip:hover{border-color:var(--fg);background:var(--pane-hover)}
+.bd-chip.dash{border-style:dashed;border-color:var(--faint)}
+.bd-more{font-size:13px;color:var(--faint);margin-left:4px}
+.bd-read{display:inline-flex;align-items:center;gap:4px;padding:6px 15px;border-radius:10px;background:var(--fg);color:var(--bg);font-size:15px;font-weight:600;text-decoration:none}
+.bd-read:hover{color:var(--bg);opacity:.85}
+.bd-soon{display:inline-block;padding:5px 14px;border:1px dashed var(--faint);border-radius:10px;font-size:14px;color:var(--faint)}
+/* Article pages for the entries. */
+.card .bound-lineage{margin:-12px 0 22px;font-size:15px;color:var(--muted)}
+.bound-lineage span{color:var(--faint)}
+@media(max-width:768px){
+  .btree{margin:0 -12px}
+  /* Phones: just the magnifying glass until it is tapped, then the box opens over the title. */
+  .bfind{position:absolute;right:0;top:0;width:34px}
+  .bfind:focus-within{width:min(250px,100%)}
+  .bfind:not(:focus-within) input{padding:0;color:transparent;cursor:pointer}
+  .bfind:not(:focus-within) input::placeholder{color:transparent}
+  .bfind:focus-within input{background:var(--b-dock);font-size:16px}
+  .bdetail{padding:12px 14px;max-height:46vh}
+  .bd-formula{font-size:17px}
+  .bdetail dl div{flex-direction:column;gap:4px}
+  .bdetail dt{width:auto}
+}
+@media(prefers-reduced-motion:reduce){.bnode,.bnode::before,.bfind,.btree-edges path{transition:none}.btree-edges .lit .spark{display:none}.bdetail{animation:none}}

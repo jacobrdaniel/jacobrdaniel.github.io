@@ -3,7 +3,7 @@
 
     python3 tools/serve.py          then open http://localhost:8000
 
-Serves the site (so the PDF.js previews work too) and watches the files: when a docs/*.typ file is saved, the article
+Serves the site (so the PDF.js previews work too) and watches the files: when a docs/*.typ or docs/bounds/*.typ file is saved, the article
 is rebuilt into index.html with tools/build-articles.py, and any open tab reloads itself. Edits to index.html,
 style.css or other site files also reload the tab. Typst errors are printed here and the old page is kept.
 """
@@ -11,7 +11,7 @@ import http.server, os, pathlib, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-WATCH = ("*.html", "*.css", "*.js", "docs/*.typ", "docs/*.pdf")
+WATCH = ("*.html", "*.css", "*.js", "docs/*.typ", "docs/bounds/*.typ", "docs/*.pdf")
 RELOAD = b"""<script>
 (()=>{let v;const poll=async()=>{try{const r=await fetch("/__version",{cache:"no-store"});const n=await r.text();
 if(v&&n!==v)return location.reload();v=n;}catch{}setTimeout(poll,700);};poll();})();
