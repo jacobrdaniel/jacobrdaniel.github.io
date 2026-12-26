@@ -16,7 +16,7 @@ document.write('<link rel="stylesheet" id="hljs-light" href="'+HLJS+'github.min.
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=43">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -573,7 +573,8 @@ addEventListener("DOMContentLoaded",()=>{
 // Document previews, drawn straight from each entry's PDF (the "View PDF" link) with PDF.js, loaded from the CDN when first needed.
 // When an entry scrolls into view its page count is read from the PDF (only the bytes needed are fetched) and written into
 // its .doc-pages span. Each "Preview" button opens a strip of the pages, scrolled by swipe, buttons or arrow keys; a page is
-// drawn when it comes near view, and drawn again sharper if the viewer grows (full screen).
+// drawn when it comes near view, and drawn again sharper if the viewer grows (full screen). A list with class
+// doc-carousel is shown as a carousel of first pages (below).
 // PDF.js cannot fetch file:// URLs, so to test locally serve the folder, e.g. `python3 -m http.server`.
 addEventListener("DOMContentLoaded",()=>{
   const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/";
@@ -677,6 +678,307 @@ addEventListener("DOMContentLoaded",()=>{
       show();
     });
   }
+  // Carousel: a .doc-list with class "doc-carousel" shows one document at a time: the first page of its PDF on a stage,
+  // above its title and summary. Swipe, the arrows (which go round at the ends), the dots or the arrow keys move
+  // between documents. Clicking a first page opens that document's Preview (all its pages) in its place, and clicking
+  // a page of that Preview closes it.
+  // A first page is drawn when its slide is in view or next to it, and drawn again sharper if the stage grows.
+  const dpr=()=>devicePixelRatio||1;
+  for(const list of document.querySelectorAll(".doc-list.doc-carousel")){
+    const items=[...list.querySelectorAll(":scope > .doc")];
+    if(!items.length)continue;
+    const wrap=document.createElement("div");
+    wrap.className="carousel";wrap.tabIndex=0;
+    wrap.setAttribute("role","region");wrap.setAttribute("aria-roledescription","carousel");
+    wrap.setAttribute("aria-label",list.dataset.label||"Documents");
+    list.before(wrap);wrap.append(list);
+    wrap.insertAdjacentHTML("beforeend",`<button type="button" class="car-arrow car-prev" aria-label="Previous document">${icon("M15 18l-6-6 6-6")}</button>
+      <button type="button" class="car-arrow car-next" aria-label="Next document">${icon("M9 6l6 6-6 6")}</button>
+      <div class="car-dots"></div>`);
+    const dotBox=wrap.querySelector(".car-dots");
+    const covers=items.map((li,i)=>{
+      const title=(li.querySelector(".doc-title")?.firstChild?.textContent||"document").trim();
+      li.setAttribute("role","group");li.setAttribute("aria-roledescription","slide");
+      li.setAttribute("aria-label",`${i+1} of ${items.length}: ${title}`);
+      const cover=document.createElement("button");
+      cover.type="button";cover.className="doc-cover";cover.setAttribute("aria-label","Preview all pages of "+title);
+      cover.addEventListener("click",()=>li.querySelector(".preview-toggle")?.click());
+      // Clicking a page of the open Preview closes it again (zooming back out to the first page), except in full screen.
+      li.querySelector(".preview")?.addEventListener("click",e=>{
+        if(e.target.closest(".preview-page")&&!document.fullscreenElement)li.querySelector(".preview-toggle")?.click();
+      });
+      li.prepend(cover);
+      const dot=document.createElement("button");
+      dot.type="button";dot.setAttribute("aria-label",`Show ${title}`);
+      dot.addEventListener("click",()=>go(i));
+      dotBox.append(dot);
+      return cover;
+    });
+    const dots=[...dotBox.children];
+    // First pages. sharp[i] is the scale cover i was last drawn at.
+    const sharp=[],busy=new Set();
+    const room=el=>{const cs=getComputedStyle(el);return[el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),el.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)];};
+    const drawCover=async i=>{
+      const cover=covers[i],a=items[i].querySelector('a[href$=".pdf"]');
+      if(!a){cover.classList.add("failed");return;}
+      if(busy.has(i))return;
+      busy.add(i);
+      try{
+        const page=await (await load(a.getAttribute("href"))).getPage(1),vp=page.getViewport({scale:1});
+        const [w,h]=room(cover),fit=Math.min(w/vp.width,h/vp.height);
+        if(!(fit>0))return;
+        let canvas=cover.querySelector("canvas");
+        if(!canvas||sharp[i]<fit*dpr()*.95){
+          const c=document.createElement("canvas"),view=page.getViewport({scale:fit*dpr()});
+          c.width=Math.ceil(view.width);c.height=Math.ceil(view.height);
+          await page.render({canvas:c,canvasContext:c.getContext("2d"),viewport:view}).promise;
+          canvas?canvas.replaceWith(c):cover.append(c);
+          canvas=c;sharp[i]=fit*dpr();
+        }
+        canvas.style.width=vp.width*fit+"px";canvas.style.height=vp.height*fit+"px";
+      }catch{cover.classList.add("failed");}
+      finally{busy.delete(i);}
+    };
+    const near=new IntersectionObserver(entries=>{
+      for(const e of entries)if(e.isIntersecting)drawCover(covers.indexOf(e.target));
+    },{root:list,rootMargin:"0px 100%"});  // also the slide on each side
+    covers.forEach(c=>near.observe(c));
+    // The slide in view is "current"; the others are inert, so Tab stays on the document being shown.
+    // The slide is found by what is in view rather than by position, since wrapping (below) briefly reorders the slides.
+    let cur=-1;
+    const update=()=>{
+      const el=list.children[Math.round(list.scrollLeft/(list.clientWidth||1))];
+      const i=items.indexOf(el);
+      if(i<0||i===cur)return;
+      cur=i;
+      items.forEach((li,k)=>{li.classList.toggle("current",k===cur);li.inert=k!==cur;});
+      dots.forEach((d,k)=>d.setAttribute("aria-current",k===cur));
+    };
+    // Wrapping: from the last document, "next" moves the first one to the end of the row and slides one step onto it
+    // (and "previous" from the first does the reverse), so the carousel goes round instead of rewinding past every
+    // document. When the slide ends, the order is put back and the scroll position corrected in the same instant,
+    // which looks the same. A new move first finishes any pending put-back.
+    let undo=null,undoAt=0,undoTimer;
+    const settle=()=>{clearTimeout(undoTimer);if(undo){const f=undo;undo=null;f();}};
+    const go=i=>{
+      settle();
+      const n=items.length,el=items[(i%n+n)%n],w=list.clientWidth;
+      if(smooth&&n>2&&(i>=n||i<0)){
+        if(i>=n){list.append(items[0]);list.scrollLeft=(n-2)*w;undo=()=>{list.prepend(items[0]);list.scrollLeft=0;};}
+        else{list.prepend(items[n-1]);list.scrollLeft=w;undo=()=>{list.append(items[n-1]);list.scrollLeft=(n-1)*w;};}
+      }
+      const left=[...list.children].indexOf(el)*w;
+      list.scrollTo({left,behavior:smooth?"smooth":"auto"});
+      if(undo){undoAt=left;undoTimer=setTimeout(settle,1200);}
+    };
+    list.addEventListener("scroll",()=>{
+      update();
+      if(undo&&Math.abs(list.scrollLeft-undoAt)<1)requestAnimationFrame(settle);
+    },{passive:true});
+    update();
+    wrap.querySelector(".car-prev").addEventListener("click",()=>go(cur-1));
+    wrap.querySelector(".car-next").addEventListener("click",()=>go(cur+1));
+    wrap.addEventListener("keydown",e=>{
+      if(e.defaultPrevented||e.target.closest(".preview"))return;
+      const to={ArrowLeft:cur-1,ArrowRight:cur+1,Home:0,End:items.length-1}[e.key];
+      if(to===undefined)return;
+      e.preventDefault();
+      go(to);
+    });
+    // Keep the same document in view when the carousel changes size (window resize, the page being shown), then
+    // fit the drawn first pages to the new stage, redrawing them sharper if needed.
+    let refit;
+    new ResizeObserver(()=>{
+      settle();
+      list.scrollLeft=Math.max(cur,0)*list.clientWidth;
+      clearTimeout(refit);
+      refit=setTimeout(()=>covers.forEach((c,i)=>{if(c.querySelector("canvas"))drawCover(i);}),150);
+    }).observe(list);
+    // Zoom: opening a document's Preview grows its first page from the stage into the viewer, and closing it shrinks
+    // the page back, as a view transition. The first page, the stage and viewer frames, the text, the buttons and the
+    // sections below the carousel each get a name for the transition, so the browser morphs each from where it was to
+    // where it ends up instead of cutting. The viewer's first page is seeded with the stage's copy, so the zoom can
+    // start before the sharp page is drawn. Without view transitions, or with reduced motion, Preview opens at once.
+    const after=[];
+    for(let el=wrap.closest(".docs")?.nextElementSibling;el;el=el.nextElementSibling)after.push(el);
+    let zooming=false,passing=false;
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    const zoom=async li=>{
+      const cover=li.querySelector(".doc-cover"),viewer=li.querySelector(".preview"),toggle=li.querySelector(".preview-toggle");
+      const opening=viewer.hidden,parts=()=>[[cover.querySelector("canvas"),"doc-page"],[cover,"doc-frame"],
+        [viewer.querySelector(".preview-track"),"doc-page"],[viewer,"doc-frame"],[li.querySelector(".doc-text"),"doc-text"],
+        [li.querySelector(".doc-actions"),"doc-actions"],...after.map((el,i)=>[el,"doc-after-"+i])];
+      // Only the parts on screen in each state count, so the stage's page and the viewer's track can share a name.
+      const tag=on=>{for(const [el,n] of parts())if(el)el.style.viewTransitionName=on?n:"";};
+      zooming=true;tag(true);
+      const root=document.documentElement;
+      root.classList.add("doc-zoom");
+      const vt=document.startViewTransition(async()=>{
+        passing=true;toggle.click();passing=false;
+        if(opening){
+          // Wait (briefly) for the viewer's pages to exist, then show page 1 with the stage's copy of it.
+          for(let t=0;t<1500&&!viewer.querySelector(".preview-page");t+=20)await wait(20);
+          const track=viewer.querySelector(".preview-track"),slot=viewer.querySelector(".preview-page"),src=cover.querySelector("canvas");
+          if(track)track.scrollLeft=0;
+          if(slot&&src&&!slot.querySelector("canvas")){
+            const c=document.createElement("canvas");c.width=src.width;c.height=src.height;
+            c.getContext("2d").drawImage(src,0,0);slot.append(c);
+          }
+        }
+        tag(true);
+      });
+      try{await vt.finished;}catch{}
+      tag(false);root.classList.remove("doc-zoom");zooming=false;
+      if(opening){
+        const track=viewer.querySelector(".preview-track");
+        if(track){track.focus({preventScroll:true});viewer.scrollIntoView({block:"nearest"});}
+      }else if(!li.contains(document.activeElement)||document.activeElement===document.body)cover.focus({preventScroll:true});
+    };
+    if(document.startViewTransition&&smooth)for(const li of items){
+      const toggle=li.querySelector(".preview-toggle");
+      if(!toggle)continue;
+      // Runs before the Preview button's own handler, which it lets through inside the transition.
+      toggle.addEventListener("click",e=>{
+        if(passing||zooming||!li.classList.contains("current"))return;
+        if(!li.querySelector(".doc-cover canvas")&&li.querySelector(".preview").hidden)return;
+        e.stopImmediatePropagation();
+        zoom(li);
+      },{capture:true});
+    }
+  }
+});
+</script>
+<script>
+// BMI270 card: a breakout board carrying the IMU, drawn in 3D on a canvas and moved the way a board in someone's hand
+// moves. It tilts (pitch and roll) and turns (yaw), and the readout shows those three angles: the orientation the
+// library's Madgwick filter reports. The sensor's x, y and z axes (z out of the chip's top) move with the board;
+// gravity (g) always points down. Each face is shaded by its angle to the light and skipped when it faces away; the
+// tops of the board and the chip are drawn through an affine map, so their pads and markings lie on them.
+// It only runs while the card is in view; with reduced motion it shows one still pose.
+addEventListener("DOMContentLoaded",()=>{
+  const canvas=document.querySelector("canvas.imu");
+  if(!canvas)return;
+  const box=canvas.parentElement,ctx=canvas.getContext("2d");
+  const readout=["roll","pitch","yaw"].map(k=>box.querySelector(`[data-angle="${k}"]`));
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const rad=Math.PI/180;
+  // 3x3 matrices as arrays of rows. World space: x right, y up, z toward the viewer.
+  const mul=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+  const app=(M,p)=>M.map(r=>r[0]*p[0]+r[1]*p[1]+r[2]*p[2]);
+  const rotX=a=>{const c=Math.cos(a),s=Math.sin(a);return[[1,0,0],[0,c,-s],[0,s,c]];};
+  const rotY=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,0,s],[0,1,0],[-s,0,c]];};
+  const rotZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[[c,-s,0],[s,c,0],[0,0,1]];};
+  const VIEW=mul(rotX(40*rad),rotY(-32*rad));  // the camera: above the board and to one side
+  const LIGHT=(v=>v.map(c=>c/Math.hypot(...v)))([-.42,.78,.47]);  // in view space
+  const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  const PCB=hex("#30266a"),IC=hex("#1c1c22"),GOLD="#d8b35a",HOLE="#120e26",INK="rgba(244,242,255,.88)";
+  // Board-local units. The board is 124 x 96 and 7 thick; the chip sits on its centre; the axes start on the chip's top.
+  const BOARD={c:[0,0,0],h:[62,3.5,48]},CHIP={c:[0,6.5,0],h:[17,3,17]},ORIGIN=[0,9.5,0];
+  const AXES=[{dir:[1,0,0],len:92,color:"#ff5c61",name:"x"},{dir:[0,0,-1],len:84,color:"#3fd07a",name:"y"},{dir:[0,1,0],len:70,color:"#58b0ff",name:"z"}];
+  const FACES=[[[0,1,0],[[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]]],[[0,-1,0],[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]]],
+    [[1,0,0],[[1,-1,-1],[1,1,-1],[1,1,1],[1,-1,1]]],[[-1,0,0],[[-1,-1,-1],[-1,1,-1],[-1,1,1],[-1,-1,1]]],
+    [[0,0,1],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]],[[0,0,-1],[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1]]]];
+  const PINS=["VIN","GND","SCL","SDA","INT1","INT2"];
+  let W=0,H=0,dpr=1,s=1,cx=0,cy=0,faint="#aaa",light=false;
+  const colors=()=>{faint=getComputedStyle(document.documentElement).getPropertyValue("--faint").trim();light=document.documentElement.dataset.theme==="light";};
+  const scr=v=>[cx+v[0]*s,cy-v[1]*s];
+  const corner=(b,k)=>b.c.map((c,i)=>c+k[i]*b.h[i]);
+  const poly=pts=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();};
+  const font=(px,w=600)=>`${w} ${px}px Menlo,Consolas,"DejaVu Sans Mono",monospace`;
+  const ring=(x,y,r,hole)=>{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=GOLD;ctx.fill();ctx.beginPath();ctx.arc(x,y,hole,0,7);ctx.fillStyle=HOLE;ctx.fill();};
+  // The board's top, in its own units: u from the back-left corner to the right (0..124), v toward the front (0..96).
+  const boardTop=()=>{
+    ctx.strokeStyle="rgba(190,170,255,.25)";ctx.lineWidth=1.1;ctx.lineJoin="round";
+    PINS.forEach((_,i)=>{const x=32+i*12,u=50+i*4.8;ctx.beginPath();ctx.moveTo(u,65);ctx.lineTo(u,70);ctx.lineTo(x,79);ctx.lineTo(x,84);ctx.stroke();});
+    for(const [x,y] of [[8,8],[116,8],[8,88],[116,88]])ring(x,y,4.4,2.6);
+    PINS.forEach((_,i)=>{const x=32+i*12;if(i)ring(x,86,3.4,1.7);else{ctx.fillStyle=GOLD;ctx.fillRect(x-3.4,82.6,6.8,6.8);ctx.beginPath();ctx.arc(x,86,1.7,0,7);ctx.fillStyle=HOLE;ctx.fill();}});
+    ctx.fillStyle=INK;ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font=font(3.4);PINS.forEach((p,i)=>ctx.fillText(p,32+i*12,92.4));
+    ctx.font=font(6.4,700);ctx.fillText("6-DOF IMU",62,15);
+    // The axis key printed on the board, as on real breakouts: x to the right, y toward the back.
+    ctx.strokeStyle=INK;ctx.lineWidth=.9;ctx.beginPath();
+    ctx.moveTo(14,36);ctx.lineTo(28,36);ctx.moveTo(25.5,33.8);ctx.lineTo(28,36);ctx.lineTo(25.5,38.2);
+    ctx.moveTo(14,36);ctx.lineTo(14,22);ctx.moveTo(11.8,24.5);ctx.lineTo(14,22);ctx.lineTo(16.2,24.5);ctx.stroke();
+    ctx.font=font(4.6);ctx.fillText("x",32,36);ctx.fillText("y",14,18.4);
+  };
+  const chipTop=()=>{
+    ctx.fillStyle="rgba(222,222,232,.85)";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font=font(5.6,700);ctx.fillText("BMI270",17,18);
+    ctx.beginPath();ctx.arc(5,5,1.5,0,7);ctx.fillStyle="rgba(222,222,232,.6)";ctx.fill();
+  };
+  // A box's visible faces, shaded; top() draws on its top face through the affine map from face units to the screen.
+  const drawBox=(M,b,rgb,top)=>{
+    for(const [n,ks] of FACES){
+      const nv=app(M,n);
+      if(nv[2]<=0)continue;
+      const k=.36+.64*Math.max(0,nv[0]*LIGHT[0]+nv[1]*LIGHT[1]+nv[2]*LIGHT[2]);
+      const pts=ks.map(q=>scr(app(M,corner(b,q))));
+      poly(pts);
+      ctx.fillStyle=`rgb(${rgb.map(c=>Math.round(c*k)).join()})`;ctx.fill();
+      ctx.strokeStyle="rgba(255,255,255,.1)";ctx.lineWidth=1;ctx.stroke();
+      if(n[1]===1){
+        const [A,B,,C]=pts;  // back-left, back-right, (front-right), front-left
+        ctx.save();
+        ctx.setTransform(dpr*(B[0]-A[0])/(2*b.h[0]),dpr*(B[1]-A[1])/(2*b.h[0]),dpr*(C[0]-A[0])/(2*b.h[2]),dpr*(C[1]-A[1])/(2*b.h[2]),dpr*A[0],dpr*A[1]);
+        top();
+        ctx.restore();
+      }
+    }
+  };
+  // An arrow from a to b on the screen, with its label beyond the tip. One pointing almost straight at the viewer is a ring.
+  const arrow=(a,b,color,name,dashed)=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+    ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=2.4;ctx.lineCap="round";
+    let ux=.7,uy=-.7;
+    if(len<10){ctx.beginPath();ctx.arc(a[0],a[1],6,0,7);ctx.stroke();}
+    else{
+      ux=dx/len;uy=dy/len;
+      ctx.setLineDash(dashed?[4,4]:[]);
+      ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0]-ux*7,b[1]-uy*7);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();ctx.moveTo(b[0],b[1]);ctx.lineTo(b[0]-ux*10-uy*4.5,b[1]-uy*10+ux*4.5);ctx.lineTo(b[0]-ux*10+uy*4.5,b[1]-uy*10-ux*4.5);ctx.closePath();ctx.fill();
+    }
+    ctx.font=font(13);ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(name,b[0]+ux*11,b[1]+uy*11);
+  };
+  const fmt=(v,signed)=>(signed?(v<0?"\u2212":"+"):"")+Math.abs(v).toFixed(1)+"\u00b0";
+  const draw=t=>{
+    if(!W)return;
+    // Hand-held motion: sums of slow sines with unrelated periods, so the pose never repeats; yaw also drifts round.
+    const roll=16*Math.sin(.47*t+1.2)+5*Math.sin(1.17*t+.3);
+    const pitch=13*Math.sin(.61*t+.4)+5*Math.sin(1.43*t+2.1);
+    const yaw=10*t+38*Math.sin(.33*t)+14*Math.sin(.87*t+1.1);
+    const R=mul(rotY(yaw*rad),mul(rotX(pitch*rad),rotZ(roll*rad))),M=mul(VIEW,R);
+    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+    // Shadow: the board's outline dropped straight down onto a floor below it.
+    const shadow=[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]].map(k=>{const w=app(R,corner(BOARD,k));return scr(app(VIEW,[w[0],-72,w[2]]));});
+    ctx.save();ctx.filter=`blur(${Math.round(9*s)}px)`;poly(shadow);ctx.fillStyle=light?"rgba(40,50,110,.2)":"rgba(0,0,0,.5)";ctx.fill();ctx.restore();
+    // From above the board, the axes (which start on the chip) are in front of it and gravity is behind; from below, the reverse.
+    const above=app(M,[0,1,0])[2]>0,o=scr(app(M,ORIGIN));
+    const gravity=()=>{const w=app(R,ORIGIN);arrow(o,scr(app(VIEW,[w[0],w[1]-62,w[2]])),faint,"g",true);};
+    const axes=()=>{for(const a of AXES)arrow(o,scr(app(M,ORIGIN.map((c,i)=>c+a.dir[i]*a.len))),a.color,a.name);};
+    above?gravity():axes();
+    if(above){drawBox(M,BOARD,PCB,boardTop);drawBox(M,CHIP,IC,chipTop);}
+    else{drawBox(M,CHIP,IC,chipTop);drawBox(M,BOARD,PCB,boardTop);}
+    above?axes():gravity();
+    [fmt(roll,true),fmt(pitch,true),fmt((yaw%360+360)%360)].forEach((v,i)=>{if(readout[i]&&readout[i].textContent!==v)readout[i].textContent=v;});
+  };
+  let running=false,visible=false,T=2.4;
+  const t0=performance.now()-T*1000;
+  const tick=now=>{T=(now-t0)/1000;draw(T);if(visible)requestAnimationFrame(tick);else running=false;};
+  const size=()=>{
+    dpr=devicePixelRatio||1;W=box.clientWidth;H=box.clientHeight;
+    canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
+    s=Math.min(W/220,H/240);cx=W/2;cy=H*.46;
+    if(!running)draw(T);
+  };
+  colors();
+  new ResizeObserver(size).observe(box);
+  new MutationObserver(()=>{colors();if(!running)draw(T);}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+  new IntersectionObserver(([e])=>{
+    visible=e.isIntersecting&&!still;
+    if(visible&&!running){running=true;requestAnimationFrame(tick);}
+  }).observe(canvas);
 });
 </script>
 <script>
@@ -1005,13 +1307,9 @@ addEventListener("DOMContentLoaded",()=>{
   <div class="projects">
 
     <article class="project featured" data-repo="jacobrdaniel/Python-BMI270-Library">
-      <div class="project-visual" aria-hidden="true">
-        <div class="gizmo">
-          <span class="axis x"><b>x</b></span>
-          <span class="axis y"><b>y</b></span>
-          <span class="axis z"><b>z</b></span>
-          <span class="chip">BMI270</span>
-        </div>
+      <div class="project-visual imu-visual" aria-hidden="true">
+        <canvas class="imu"></canvas>
+        <dl class="imu-hud"><dt>roll</dt><dd data-angle="roll">+0.0°</dd><dt>pitch</dt><dd data-angle="pitch">+0.0°</dd><dt>yaw</dt><dd data-angle="yaw">0.0°</dd></dl>
       </div>
       <div class="project-body">
         <div class="project-head">
@@ -1138,7 +1436,7 @@ addEventListener("DOMContentLoaded",()=>{
         <h3 id="stoch-docs-title">Research Documents</h3>
         <span class="docs-sub">ML and Stochastic Algorithms</span>
       </div>
-      <ul class="doc-list">
+      <ul class="doc-list doc-carousel" data-label="ML and Stochastic Algorithms documents">
         <!--
           To attach a document: put the file in the docs/ folder, then copy this
           block and fill it in.
@@ -1159,6 +1457,8 @@ addEventListener("DOMContentLoaded",()=>{
 
           The preview and the page count are read from the PDF in the View PDF link, so replacing the
           file updates both. For slides, add data-label="Slide" to the preview div.
+          This list is shown as a carousel (class doc-carousel): each document's first page, drawn from the
+          same PDF, with its title and summary underneath. Its order here is the carousel's order.
         -->
         <li class="doc">
           <svg class="doc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>

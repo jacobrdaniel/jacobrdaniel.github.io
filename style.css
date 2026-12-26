@@ -284,6 +284,53 @@ button.project-link{font-family:inherit;cursor:pointer}
 .preview:fullscreen{display:flex;flex-direction:column;justify-content:center;padding:16px;background:#000}
 .preview:fullscreen .preview-track{flex:1;aspect-ratio:auto;max-height:none;border:0;border-radius:0;background:transparent}
 .doc-empty .doc-title{font-weight:500;color:var(--faint)}
+/* Document carousel (a .doc-list with class doc-carousel; script in index.html): one document at a time, its first page
+   on a stage above its title and summary, with arrows on the stage's sides and dots under the page. --stage-h is the
+   stage's height. While the document's Preview is open it takes the stage's place, and the arrows and dots step aside. */
+.carousel{position:relative;--stage-h:440px;margin-top:16px;border-radius:12px}
+.carousel:focus-visible{outline:2px solid var(--fg);outline-offset:4px}
+.card .carousel .doc-list{display:flex;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.carousel .doc-list::-webkit-scrollbar{display:none}
+.card .carousel .doc{flex:0 0 100%;min-width:0;padding:0 0 4px;gap:14px 18px;scroll-snap-align:start;scroll-snap-stop:always}
+.carousel .doc+.doc{border-top:0}
+.carousel .doc-icon{display:none}
+.carousel .doc-title{font-size:19px}
+.doc-cover{order:-2;flex:0 0 100%;height:var(--stage-h);display:grid;place-items:center;padding:20px 60px 40px;border:1px solid var(--tile-edge);border-radius:12px;
+  background:radial-gradient(90% 80% at 50% 8%,color-mix(in srgb,var(--fg) 8%,transparent),transparent 70%),var(--chip-bg);
+  font:inherit;font-size:14px;color:var(--faint);cursor:zoom-in}
+.doc-cover:focus-visible{outline:2px solid var(--fg);outline-offset:-5px}
+.doc-cover canvas{display:block;border-radius:3px;background:#fff;box-shadow:0 16px 36px -14px rgba(0,0,0,.75),0 0 0 1px rgba(0,0,0,.08);
+  transform:scale(.93);opacity:.5;transition:transform .5s cubic-bezier(.3,1.3,.5,1),opacity .4s,box-shadow .3s}
+.doc.current .doc-cover canvas{transform:none;opacity:1}
+.doc.current .doc-cover:hover canvas{transform:translateY(-5px);box-shadow:0 26px 46px -14px rgba(0,0,0,.8),0 0 0 1px rgba(0,0,0,.08)}
+/* Until the page is drawn, a blank sheet pulses in its place; if the PDF can't be read, a note says so. */
+.doc-cover:not(:has(canvas))::before{content:"";width:calc((var(--stage-h) - 62px)*.773);height:calc(var(--stage-h) - 62px);border-radius:3px;
+  background:color-mix(in srgb,var(--fg) 9%,transparent);animation:sheet-pulse 1.4s ease-in-out infinite}
+.doc-cover.failed::before{content:"Preview unavailable: use View PDF";width:auto;height:auto;background:none;animation:none}
+@keyframes sheet-pulse{50%{opacity:.45}}
+.carousel .preview{order:-1;flex:0 0 100%;margin:0}
+.carousel .preview-track{max-height:min(80vh,820px)}
+.carousel .preview:not(:fullscreen) .preview-page{cursor:zoom-out}
+.carousel .doc:has(.preview:not([hidden])) .doc-cover{display:none}
+.car-arrow{position:absolute;top:calc(var(--stage-h)/2 - 20px);z-index:2;display:grid;place-items:center;width:40px;height:40px;padding:0;
+  border:1px solid var(--tile-edge);border-radius:50%;background:var(--seg-bg);box-shadow:var(--seg-shadow);color:var(--fg);cursor:pointer;
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:transform .25s cubic-bezier(.34,1.6,.64,1),opacity .25s}
+.car-prev{left:12px}
+.car-next{right:12px}
+.car-arrow:hover{transform:scale(1.1)}
+.car-arrow:active{transform:scale(.95)}
+.car-arrow:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.car-arrow svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.car-dots{position:absolute;top:calc(var(--stage-h) - 27px);left:0;right:0;z-index:2;display:flex;justify-content:center;gap:7px;pointer-events:none;transition:opacity .25s}
+.car-dots button{width:8px;height:8px;padding:0;border:0;border-radius:999px;background:var(--faint);opacity:.45;cursor:pointer;pointer-events:auto;
+  transition:width .35s cubic-bezier(.3,1.3,.5,1),opacity .25s,background-color .25s}
+.car-dots button:hover{opacity:.8}
+.car-dots button[aria-current="true"]{width:24px;opacity:1;background:var(--fg)}
+.carousel:has(.doc.current .preview:not([hidden])) :is(.car-arrow,.car-dots){opacity:0;pointer-events:none}
+.carousel:has(.doc.current .preview:not([hidden])) .car-dots button{pointer-events:none}
+@media(max-width:768px){.carousel{--stage-h:320px}.doc-cover{padding:16px 46px 36px}.car-arrow{width:34px;height:34px;top:calc(var(--stage-h)/2 - 17px)}
+  .car-prev{left:6px}.car-next{right:6px}.carousel .doc-text{flex-basis:100%}.carousel .doc-actions{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.doc-cover canvas,.car-dots button,.car-arrow{transition:none}.doc-cover:not(:has(canvas))::before{animation:none}}
 .doc-empty .doc-icon path{stroke-dasharray:3 2.5}
 
 /* marko card: a three-state Markov chain drawn by a script in index.html. */
@@ -302,23 +349,16 @@ button.project-link{font-family:inherit;cursor:pointer}
 .markov .caption{font-size:9px;fill:var(--faint);font-variant-numeric:tabular-nums}
 
 /* Animated x/y/z axes for the BMI270 card (an IMU measures motion along these axes). */
-.project-visual{flex:0 0 280px;display:grid;place-items:center;min-height:260px;border-right:1px solid var(--line);perspective:700px;background:radial-gradient(var(--line) 1px,transparent 1.2px) center/18px 18px}
-.gizmo{position:relative;width:0;height:0;transform-style:preserve-3d;transform:rotateX(-22deg) rotateY(35deg);animation:gizmo-spin 14s ease-in-out infinite}
-.axis{position:absolute;left:0;top:-1.5px;width:120px;height:3px;border-radius:2px;transform-origin:0 50%}
-.axis b{position:absolute;right:-18px;top:-11px;font:600 15px/1 Menlo,Consolas,"DejaVu Sans Mono",monospace}
-.axis.x{background:#e5484d;color:#e5484d}
-.axis.y{background:#30a46c;color:#30a46c;transform:rotateZ(-90deg)}
-.axis.y b{transform:rotateZ(90deg)}
-.axis.z{background:#3e8ed0;color:#3e8ed0;transform:rotateY(-90deg)}
-.axis.z b{transform:rotateY(90deg)}
-.chip{position:absolute;left:-34px;top:-34px;width:68px;height:68px;display:grid;place-items:center;border-radius:8px;background:#1e1e1e;color:#eaeaea;border:2px solid #555;font:600 11px Menlo,Consolas,"DejaVu Sans Mono",monospace;transform:rotateX(90deg);box-shadow:0 0 0 4px rgba(127,127,127,.15)}
-@keyframes gizmo-spin{
-  0%{transform:rotateX(-22deg) rotateY(35deg) rotateZ(0)}
-  25%{transform:rotateX(-10deg) rotateY(125deg) rotateZ(12deg)}
-  50%{transform:rotateX(-30deg) rotateY(215deg) rotateZ(-8deg)}
-  75%{transform:rotateX(-14deg) rotateY(305deg) rotateZ(10deg)}
-  100%{transform:rotateX(-22deg) rotateY(395deg) rotateZ(0)}
-}
+.project-visual{flex:0 0 280px;display:grid;place-items:center;min-height:260px;border-right:1px solid var(--line);perspective:700px}
+/* BMI270 card visual: the board is drawn on the canvas by a script in index.html; the angle readout sits on a glass pane over it. */
+.imu-visual{position:relative}
+.imu{position:absolute;inset:0;width:100%;height:100%}
+.imu-hud{position:absolute;left:12px;bottom:12px;display:grid;grid-template-columns:auto auto;gap:0 12px;margin:0;padding:6px 10px;
+  border:1px solid var(--tile-edge);border-radius:8px;background:var(--seg-bg);box-shadow:var(--seg-shadow);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font:500 11px/1.5 Menlo,Consolas,"DejaVu Sans Mono",monospace}
+.imu-hud dt{color:var(--faint);text-transform:uppercase;letter-spacing:.06em}
+.imu-hud dd{margin:0;min-width:6.5ch;text-align:right;color:var(--fg);font-variant-numeric:tabular-nums}
+@media(max-width:768px){.project-visual.imu-visual{min-height:290px}}
 .card .project-sub{margin:-4px 0 0;font-size:15px;color:var(--faint)}
 .status{margin-left:auto;flex:none;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;color:#30a46c;border:1px solid currentColor}
 
@@ -382,7 +422,7 @@ button.project-link{font-family:inherit;cursor:pointer}
 @keyframes ll-shift{0%,12%{transform:translateY(0)}25%,85%{transform:translateY(56px)}95%,100%{transform:translateY(0)}}
 @keyframes ll-insert{0%,25%{opacity:0;transform:translateX(-130px)}42%,85%{opacity:1;transform:translateX(0)}92%,100%{opacity:0;transform:translateX(0)}}
 @keyframes ll-call{0%,8%{opacity:0}16%,85%{opacity:1}92%,100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.gizmo,.laser *,.stoch path,.hashviz *,.llviz *{animation:none}.llnode.n3{transform:translateY(56px)}.llnode.nnew,.llcall{opacity:1}.hkey{opacity:1}.hkey.k1{transform:translate(174px,-34px)}.hkey.k2{transform:translate(174px,62px)}.hkey.k3{transform:translate(174px,-2px)}.stoch path{stroke-dashoffset:0}.laser .pulse{opacity:1}.laser .pulse:nth-child(3){transform:translateX(60px)}.laser .pulse:nth-child(4){transform:translateX(120px)}.project{transition:none}.project:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){.laser *,.stoch path,.hashviz *,.llviz *{animation:none}.llnode.n3{transform:translateY(56px)}.llnode.nnew,.llcall{opacity:1}.hkey{opacity:1}.hkey.k1{transform:translate(174px,-34px)}.hkey.k2{transform:translate(174px,62px)}.hkey.k3{transform:translate(174px,-2px)}.stoch path{stroke-dashoffset:0}.laser .pulse{opacity:1}.laser .pulse:nth-child(3){transform:translateX(60px)}.laser .pulse:nth-child(4){transform:translateX(120px)}.project{transition:none}.project:hover{transform:none}}
 
 @media(max-width:768px){
 .layout{grid-template-columns:minmax(0,1fr);gap:28px;padding:64px 18px 40px}
@@ -439,6 +479,11 @@ html.page-nav::view-transition-old(root),html.page-nav::view-transition-new(root
 html.page-nav::view-transition-group(card){animation-duration:.35s}
 html.page-nav::view-transition-old(card){animation:page-out .2s ease-in both}
 html.page-nav::view-transition-new(card){animation:page-in .3s ease-out .1s both}
+/* Research carousel zoom (script in index.html): the first page grows into the Preview, or shrinks back, while the
+   frames crossfade and the text and the sections below glide to their new places. */
+html.doc-zoom::view-transition-group(*){animation-duration:.55s;animation-timing-function:cubic-bezier(.2,.85,.25,1)}
+html.doc-zoom::view-transition-old(*),html.doc-zoom::view-transition-new(*){animation-duration:.35s}
+html.doc-zoom::view-transition-old(root),html.doc-zoom::view-transition-new(root){animation:none}
 @keyframes page-out{to{opacity:0;transform:translateX(-24px)}}
 @keyframes page-in{from{opacity:0;transform:translateX(24px)}}
 
