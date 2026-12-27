@@ -22,6 +22,7 @@
   body
 }
 
+#let hwide = h(1em)
 #let Var = math.op("Var")
 #let Cov = math.op("Cov")
 #let Corr = math.op("Corr")

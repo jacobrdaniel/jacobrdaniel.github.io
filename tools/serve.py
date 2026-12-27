@@ -3,15 +3,16 @@
 
     python3 tools/serve.py          then open http://localhost:8000
 
-Serves the site (so the PDF.js previews work too) and watches the files: when a docs/*.typ or docs/bounds/*.typ file is saved, the article
-is rebuilt into index.html with tools/build-articles.py, and any open tab reloads itself. Edits to index.html,
-style.css or other site files also reload the tab. Typst errors are printed here and the old page is kept.
+Serves the site (so the PDF.js previews work too) and watches the files: when any .typ file under docs/ is saved, the
+articles are rebuilt into index.html with tools/build-articles.py, and any open tab reloads itself. They are also
+rebuilt on start, to catch edits made while the server was off. Edits to index.html, style.css or other site files also
+reload the tab. Typst errors are printed here, and an article that doesn't compile keeps its last good version.
 """
 import http.server, os, pathlib, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-WATCH = ("*.html", "*.css", "*.js", "docs/*.typ", "docs/bounds/*.typ", "docs/*.pdf")
+WATCH = ("*.html", "*.css", "*.js", "docs/**/*.typ", "docs/*.pdf")
 RELOAD = b"""<script>
 (()=>{let v;const poll=async()=>{try{const r=await fetch("/__version",{cache:"no-store"});const n=await r.text();
 if(v&&n!==v)return location.reload();v=n;}catch{}setTimeout(poll,700);};poll();})();
@@ -20,12 +21,24 @@ version = str(time.time())
 
 
 def snapshot():
-    return {p: p.stat().st_mtime for pat in WATCH for p in ROOT.glob(pat) if "build-tmp" not in p.parts}
+    times = {}
+    for pat in WATCH:
+        for p in ROOT.glob(pat):
+            try:
+                times[p] = p.stat().st_mtime_ns
+            except FileNotFoundError:  # editors may replace a file while saving it
+                pass
+    return times
+
+
+def build():
+    subprocess.run([sys.executable, str(ROOT / "tools" / "build-articles.py")])
 
 
 def watch():
     global version
     seen = snapshot()
+    build()
     while True:
         time.sleep(0.4)
         now = snapshot()
@@ -34,8 +47,11 @@ def watch():
         changed = {p for p in now.keys() | seen.keys() if now.get(p) != seen.get(p)}
         if any(p.suffix == ".typ" for p in changed):
             print("rebuilding articles...", flush=True)
-            subprocess.run([sys.executable, str(ROOT / "tools" / "build-articles.py")])
-            now = snapshot()  # index.html just changed; don't treat that as a second edit
+            build()
+            # The build changed index.html; don't treat that as a second edit. Anything else saved during the build
+            # still counts as one, so it is picked up on the next round.
+            index = ROOT / "index.html"
+            now[index] = snapshot().get(index)
         seen = now
         version = str(time.time())
         print("reload:", ", ".join(sorted(str(p.relative_to(ROOT)) for p in changed)), flush=True)

@@ -47,8 +47,21 @@ def typst_body(src, text=None):
     return re.search(r"<body>(.*)</body>", html, re.S).group(1)
 
 
+# Typst's HTML export drops "#h(1fr)", the space that pushes the rest of a line to the right (such as the square that ends
+# a proof). Articles are compiled through this wrapper, which leaves a marker in its place for push_right below.
+FILL = """#show h: it => if it.amount == 1fr { html.elem("span", attrs: (class: "h-fill")) } else { it }
+#include "/%s"
+"""
+
+
+def push_right(body):
+    """Wrap what follows an "#h(1fr)" in its paragraph in <span class="push-right">, which style.css sets to the right."""
+    return re.sub(r'\s*<span class="h-fill"></span>\s*((?:(?!</?p\b|<span class="h-fill">).)*?)\s*</p>',
+                  r' <span class="push-right">\1</span></p>', body, flags=re.S)
+
+
 def compile_html(src):
-    body = typst_body(src)
+    body = push_right(typst_body("article.typ", FILL % src))
     # Typst writes "=" headings as <h2>. A document whose only "=" heading opens it is a title over the whole document:
     # the page already shows the title, so drop that heading, move the rest up a level and take its "1." off their numbers.
     first = re.match(r"\s*<h2>.*?</h2>", body, re.S)
@@ -139,11 +152,18 @@ def main():
     text0 = text
     text = BOUNDS.sub(lambda m: m[1] + bound_pages(text0) + m[3], text)
     text = FORMULAS.sub(lambda m: m[1] + bound_formulas(text0) + m[3], text)
-    found = []
+    old = {m[2]: m[3] for m in BLOCK.finditer(text0)}
+    found, failed = [], []
 
+    # An article that doesn't compile keeps its last good version, so it doesn't hold up the others.
     def rebuild(m):
         found.append(m[2])
-        return m[1] + "\n" + compile_html(m[2]) + m[4]
+        try:
+            return m[1] + "\n" + compile_html(m[2]) + m[4]
+        except SystemExit as e:
+            print(e, file=sys.stderr)
+            failed.append(m[2])
+            return m[1] + old.get(m[2], "") + m[4]
 
     new = BLOCK.sub(rebuild, text)
     if not found:
@@ -152,6 +172,8 @@ def main():
     if new != text:
         INDEX.write_text(new, encoding="utf-8")
     print("build-articles: " + ", ".join(found) + (" (updated)" if new != text else " (unchanged)"))
+    if failed:  # still an error for the pre-commit hook and the deploy
+        sys.exit("build-articles: NOT updated, fix the errors above: " + ", ".join(failed))
 
 
 main()

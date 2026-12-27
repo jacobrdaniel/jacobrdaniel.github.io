@@ -525,6 +525,9 @@ html.doc-zoom::view-transition-old(root),html.doc-zoom::view-transition-new(root
 .card .article-body ol{font-size:inherit;padding-left:1.6em}
 .card .article-body li{margin:4px 0}
 .article-body math{font-family:"STIX Two Math",math;font-size:1.08em}
+/* What follows an "#h(1fr)" in a Typst article, such as the square that ends a proof: at the right of the last line. */
+.article-body p:has(>.push-right){display:flow-root}
+.article-body .push-right{float:right;padding-left:1em}
 .article-body .math-block{margin:14px 0 18px;padding:2px 0;overflow-x:auto;overflow-y:hidden}
 .article-body .math-block math{white-space:nowrap}
 .card .article-body h4{margin:26px 0 8px;font-size:19px}

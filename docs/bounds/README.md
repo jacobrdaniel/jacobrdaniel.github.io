@@ -58,7 +58,7 @@ the formulas come from the tree's data in `index.html` (`<script id="bounds-data
 | `multi-chebyshev.typ` | Multidimensional Chebyshev inequality |
 | `paley-zygmund.typ` | Paley–Zygmund inequality |
 | `pinsker.typ` | Pinsker's inequality |
-| `axioms.typ` | Probability axioms |
+| `axioms.typ` | Axioms of Probability |
 | `ross.typ` | Ross's conjecture |
 | `sanov.typ` | Sanov's theorem |
 | `second-moment.typ` | Second moment method |
