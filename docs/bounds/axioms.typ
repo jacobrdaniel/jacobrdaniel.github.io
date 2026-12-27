@@ -85,7 +85,7 @@ $
 $
 Given that the collection ${B_n}_(n>=1)$ is disjoint and
 $
-  union.big_(n=1)^(oo) B_n = union_(n=1)^(oo) A_n,
+  union.big_(n=1)^(oo) B_n = union.big_(n=1)^(oo) A_n,
 $
 we then find
 $
