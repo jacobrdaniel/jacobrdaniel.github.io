@@ -93,3 +93,42 @@ $
   = sum_(n=1)^(oo) PP(B_n) <= sum_(n=1)^(oo) PP(B_n)
 $
 thus proving the original theorem's claim. #h(1fr) $square$
+
+
+#pagebreak()
+*Theorem.* Consider a countable collection of events ${A_n}_(n>=1)$. Then
+$
+  A_n subset.eq A_(n+1) "for all" n >=1 ==> lim_(n->oo) PP(A_n) = PP(union.big_(n=1)^(oo) A_n).
+$
+_Proof._ Define a collection of events ${B_n}_(n>=1)$ such that
+$
+  B_1 := A_1 wide B_k := A_k without A_(k-1) "for all" k >= 2.
+$
+Then, the following is true (and relevant) with respect to ${B_n}_(n>=1)$:
+
++ ${B_n}_(n>=1)$ is a pariwise disjoint collection of events,
++ $union.big_(k=1)^(n) B_k = union.big_(k=1)^(n) A_k$, and
++ $union.big_(n=1)^(oo) B_n = union.big_(n=1)^(oo) A_n$.
+
+Then, our proof follows rather easily from these attributes:
+$
+  PP(union.big_(k=1)^(oo) A_k) &= PP(union.big_(k=1)^(oo) C_k) \
+  &= sum_(k=1)^(oo) PP(C_k) = lim_(n->oo) sum_(k=1)^(n) PP(C_k) \
+  &= lim_(n->oo) PP(union.big_(k=1)^(n) C_k) = lim_(n->oo) PP(A_n).
+$
+#h(1fr) $square$
+
+*Corollary.* Consider a countable collection of events ${A_n}_(n>=1)$. Then,
+$
+  A_n supset.eq A_(n+1) "for all" n >= 1 ==> lim_(n->oo) PP(A_n) = PP(inter.big_(n=1)^(oo) A_n).
+$
+_Proof._ Recall that 
+$
+  A_(n) supset.eq A_(n+1) "for all" n >= 1 "also means" A^c_n subset.eq A^c_(n+1) "for all" n >= 1, "too".
+$
+As a result of this, we can use the theorem to show
+$
+  lim_(n->oo) PP(A_n) = PP(union.big_(n=1)^(oo) A^(c)_(n)) 
+  = PP((union.big_(n=1)^(oo) A_n)^c) = PP(inter.big_(n=1)^(oo) A_n),
+$
+quickly completing this corollary. #h(1fr) $square$
