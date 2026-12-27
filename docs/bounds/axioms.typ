@@ -3,8 +3,42 @@
 #import "@preview/cetz:0.5.3"
 #show: conf
 
-= Probability Triples, $sigma$-Fields, and Random Variables
+= Probability Spaces, $sigma$-Fields, and Random Variables
 
+Before beginning our discussion on the axioms of probability, we must first _attempt_ to outline a rigorous
+and suitable mathematical representation of what randomness even is. In probability theory, a random experiment is any
+repeatable observation or procedure wherein the outcome does not have some purely deterministic behavior (i.e. we cannot
+surely predict it), although the set of possible outcomes is known beforehand. 
+
+== Probability Spaces
+It follows to discuss the choice of rigorous definition of these random experiments: the _probability space._ A probability 
+space is usually denoted by a tuple $(Omega, cal(F), PP)$. Each element of this tuple is outlined below.
+
+- The *sample space* ($Omega$) is the set of all possible outcomes within a random experiment.
+  - For example, if the random experiment is rolling a dice, we have $Omega := {1, 2, 3, 4, 5, 6}$.
+
+- The *event space* ($cal(F)$) is the set of all possible _events_ within a random experiment.
+  - An _event_ is a collection of possible _outcomes_. For example, an _event_ when rolling a die would be
+    rolling an even or odd number.
+  - Each element of the sample space is a subset of the event space.
+  - The event space is a $sigma$-field.
+
+- The *probability measure* ($PP$) is a mapping from $cal(F)$ to $(0, oo]$ which satisifies Kolmogorov's axioms of
+  of probability, which will be discussed later.
+
+_Note: Most literature uses the notation of $(Omega, cal(F), PP)$ or $(S, cal(A), PP)$ interchangeably._
+
+== $sigma$-Fields
+The event space $cal(F)$ is a $sigma$-field with respect to the sample space $Omega$, meaning it satisfies the following:
+
++ $Omega in cal(F)$.
+
++ If $B in cal(F)$, then $B^c in cal(F)$.
+
++ If ${B_n}_(n>=1)$ is such that $B_n in cal(F)$ for all $n >= 1$, then we $union.big_(n=1)^(oo) B_n in cal(F)$. 
+
+\
+== Random Variables
 #v(1em)
 #figure(
   drawing(cetz.canvas({
