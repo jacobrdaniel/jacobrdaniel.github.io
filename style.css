@@ -528,6 +528,12 @@ html.doc-zoom::view-transition-old(root),html.doc-zoom::view-transition-new(root
 /* What follows an "#h(1fr)" in a Typst article, such as the square that ends a proof: at the right of the last line. */
 .article-body p:has(>.push-right){display:flow-root}
 .article-body .push-right{float:right;padding-left:1em}
+/* Typst drawings: centered, and their black ink follows the theme. */
+.article-body figure{margin:22px 0;text-align:center}
+.article-body figure svg{max-width:100%;height:auto!important;margin:0 auto 10px}
+.article-body figure svg [stroke="#000000"]{stroke:currentColor}
+.article-body figure svg [fill="#000000"]{fill:currentColor}
+.article-body figcaption{font-size:16px;color:var(--muted)}
 .article-body .math-block{margin:14px 0 18px;padding:2px 0;overflow-x:auto;overflow-y:hidden}
 .article-body .math-block math{white-space:nowrap}
 .card .article-body h4{margin:26px 0 8px;font-size:19px}

@@ -1,9 +1,55 @@
 
 #import "../conf.typ" : *
+#import "@preview/cetz:0.5.3"
 #show: conf
 
-*Kolmogorov's Axioms of Probability*
+= Probability Triples, $sigma$-Fields, and Random Variables
 
+#v(1em)
+#figure(
+  drawing(cetz.canvas({
+    import cetz.draw: *
+    set-style(stroke: 0.7pt)
+
+    // The sample space, with three outcomes in it.
+    hobby(
+      (-1.5, 0.1), (-0.9, 1.35), (0.4, 1.5), (1.4, 0.7), (1.2, -0.8), (0, -1.3), (-1.2, -0.95),
+      close: true, fill: luma(50%, 12%),
+    )
+    content((-1.55, 1.35), $Omega$)
+
+    // The real number line.
+    line((2.6, -1), (8.6, -1), mark: (start: "stealth", end: "stealth", fill: black))
+    content((8.95, -1), $RR$)
+
+    // Each outcome is sent to one point of the line; the last two share theirs.
+    let outcomes = (
+      (at: (0.3, -0.7), to: 3.9, bend: 0.5, label: $omega_1$),
+      (at: (-0.1, 0.1), to: 6.7, bend: 1.0, label: $omega_2$),
+      (at: (0.2, 0.9), to: 6.7, bend: 1.4, label: $omega_3$),
+    )
+    for (at, to, bend, label) in outcomes {
+      bezier(
+        at, (to, -0.9), (2.2, at.at(1) + bend), (to - 0.3, at.at(1) + bend),
+        mark: (end: "stealth", fill: black),
+      )
+      circle(at, radius: 0.06, fill: black)
+      circle((to, -1), radius: 0.06, fill: black)
+      content(at, label, anchor: "east", padding: 0.14)
+    }
+    content((3.9, -1.4), $X(omega_1)$)
+    content((6.7, -1.4), $X(omega_2) = X(omega_3)$)
+    content((4, 2.15), $X : Omega -> RR$)
+  })),
+  caption: [
+    A random variable $X$ maps each outcome $omega$ in the sample space $Omega$ to a real number $X(omega)$.
+    Different outcomes may be mapped to the same number.
+  ],
+) <random-variable-map>
+
+#pagebreak()
+= Kolmogorov's Axioms and Some Consequences
+\
 $
   PP(Omega) = 1 wide ("Axiom One").
 $ <axiom-one>
@@ -132,3 +178,9 @@ $
   = PP((union.big_(n=1)^(oo) A_n)^c) = PP(inter.big_(n=1)^(oo) A_n),
 $
 quickly completing this corollary. #h(1fr) $square$
+
+#pagebreak()
+
+= Functions Related to Random Variables
+== Discrete Random Variables
+== Continuous Random Variables
