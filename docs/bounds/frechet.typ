@@ -59,7 +59,7 @@ Note that the leftmost term
 $
   PP(A) + PP(B) - min{PP(A), PP(B)} = cases(
     PP(A) &" if" min{PP(A), PP(B)} = PP(B),
-    PP(B) &" if" min{PP(A), PP(B)} = PP(B),
+    PP(B) &" if" min{PP(A), PP(B)} = PP(A),
 ).
 $
 Thus, we can rewrite this term as
@@ -68,13 +68,13 @@ $
 $
 and thus
 $
-  max{PP(A), PP(B)} <= PP(A or B.)
+  max{PP(A), PP(B)} <= PP(A or B).
 $
 On the other hand, we go through similar steps to find
 $
   PP(A) + PP(B) - max{0, PP(A) + PP(B) - 1} &= cases(
     PP(A) + PP(B) &" if" PP(A) + PP(B) < 1,
-    1 &" if" PP(A) + PP(B) > 1
+    1 &" if" PP(A) + PP(B) >= 1
   ) \
   &= min{1, PP(A) + PP(B)}.
 $
