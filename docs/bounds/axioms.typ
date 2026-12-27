@@ -37,7 +37,7 @@ The event space $cal(F)$ is a $sigma$-field with respect to the sample space $Om
 
 + If ${B_n}_(n>=1)$ is such that $B_n in cal(F)$ for all $n >= 1$, then we $union.big_(n=1)^(oo) B_n in cal(F)$. 
 
-\
+
 == Random Variables
 #v(1em)
 #figure(
@@ -80,6 +80,9 @@ The event space $cal(F)$ is a $sigma$-field with respect to the sample space $Om
     Different outcomes may be mapped to the same number.
   ],
 ) <random-variable-map>
+=== Supports of Random Variables
+The support of a random variable $X$ (denoted $S_X$), is the set of all values $X$ can take on, more formally defined as
+the smallest set $S subset.eq RR$ such that $PP(X in S) = 1$.
 
 #pagebreak()
 = Kolmogorov's Axioms and Some Consequences
@@ -212,9 +215,3 @@ $
   = PP((union.big_(n=1)^(oo) A_n)^c) = PP(inter.big_(n=1)^(oo) A_n),
 $
 quickly completing this corollary. #h(1fr) $square$
-
-#pagebreak()
-
-= Functions Related to Random Variables
-== Discrete Random Variables
-== Continuous Random Variables
