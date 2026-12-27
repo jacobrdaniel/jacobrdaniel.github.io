@@ -643,6 +643,9 @@ munder[accentunder="true" i] > :not(:first-child),mover[accent="true" i] > :not(
    windows, and some of the page margins on small ones, so the tree fits without scrolling sideways. */
 @media(min-width:769px){main.card:has(>#page-bounds:not([hidden])){margin-right:calc(-1*clamp(0px,50vw - 700px,140px))}}
 @media(min-width:769px) and (max-width:1250px){main.card:has(>#page-bounds:not([hidden])){margin:0 -16px 0 -16px}}
+/* The Fréchet article's card is a little wider too, so its longest equations fit without a scroll bar. */
+@media(min-width:769px){main.card:has(>#page-bound-frechet:not([hidden])){margin:0 calc(-1*clamp(16px,50vw - 680px,60px)) 0 -16px}}
+#page-bound-frechet .article-body{max-width:none}
 .btree{margin:0 -30px;overflow:hidden;scrollbar-width:thin}
 .btree.pan{overflow-x:auto}
 .btree-size{position:relative;margin:0 auto}
