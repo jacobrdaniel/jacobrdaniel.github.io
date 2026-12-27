@@ -646,6 +646,8 @@ munder[accentunder="true" i] > :not(:first-child),mover[accent="true" i] > :not(
 /* The Fréchet article's card is a little wider too, so its longest equations fit without a scroll bar. */
 @media(min-width:769px){main.card:has(>#page-bound-frechet:not([hidden])){margin:0 calc(-1*clamp(16px,50vw - 680px,60px)) 0 -16px}}
 #page-bound-frechet .article-body{max-width:none}
+/* Slightly larger integral signs in the Markov article, as in docs/bounds/markov.typ (the HTML export drops the size). */
+#page-bound-markov .article-body msub>mo{font-size:1.25em}
 .btree{margin:0 -30px;overflow:hidden;scrollbar-width:thin}
 .btree.pan{overflow-x:auto}
 .btree-size{position:relative;margin:0 auto}
