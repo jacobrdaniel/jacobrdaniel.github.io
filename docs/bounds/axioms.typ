@@ -74,3 +74,22 @@ _Proof._ Using a combination of the fact that $B = A union (A^c inter B)$ and $A
 $
   PP(B) = PP(A union (A^c inter B)) = PP(A) + PP(A^c inter B) >= P(A) wide square.
 $
+
+*Theorem (Boole's Inequality).*
+$
+  PP(union.big_(n=1)^(oo) A_n) <= sum_(n=1)^(oo) PP(A_n).
+$
+_Proof._ Define the collection of sets ${B_n}_(n>=1)$ such that $B_1 = A_1$ and 
+$
+  B_k := A_k without [union.big_(k=1)^(n-1) A_k] "for each integer" n >= 2.
+$
+Given that the collection ${B_n}_(n>=1)$ is disjoint and
+$
+  union.big_(n=1)^(oo) B_n = union_(n=1)^(oo) A_n,
+$
+we then find
+$
+  PP(union.big_(n=1)^(oo) A_n) = PP(union.big_(n=1)^(oo) B_n) 
+  = sum_(n=1)^(oo) PP(B_n) <= sum_(n=1)^(oo) PP(B_n)
+$
+thus proving the original theorem's claim. #h(1fr) $square$
