@@ -7,7 +7,7 @@
 $
   PP(X >= k) <= EE[X]/k.
 $
-\ \ \
+
 _Proof (Discrete Case)._
 $
   EE[X] &= sum_(x in S_X) x med PP(X = x) \
@@ -20,7 +20,6 @@ $
 $
 which completes the proof. #h(1fr) $square$
 
-\ \ \ \ \
 _Proof (Continuous Case)._
 $
   EE[X] &= integral_(S_X) x f_(X)(x) dif x \
