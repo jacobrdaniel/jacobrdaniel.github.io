@@ -30,17 +30,11 @@ These conditions can be restated as
 $
   max{PP(A) + PP(B) - 1, 0} <= PP(A and B).
 $
-Next, recall the identities
+Next, note that whenever $A and B$ is true, $A$ and $B$ are each true as well. By the monotonicity of probability, we then know that
 $
-  PP(A and B) = PP(A | B) PP(B), hwide "and" \
-  PP(A and B) = PP(B and A) = PP(B | A) PP(A).
+  PP(A and B) <= PP(A) hwide "and" hwide PP(A and B) <= PP(B).
 $
-Using the fact that $PP(B | A) <= 1$ and $PP(A | B) <= 1$, we know that
-$
-  PP(A and B) <= PP(A) hwide "and" hwide PP(B and A) <= PP(B).
-$
-Given the fact that $PP(A and B) = PP(B and A)$, however, we can establish the _tighest_ upper bound
-to be
+Both of these bounds must hold at once, so the _tightest_ upper bound they give us is
 $
   PP(A and B) <= min{PP(A), PP(B)}.
 $
@@ -48,7 +42,7 @@ Thus, the overall inequality becomes
 $
   max{0, PP(A) + PP(B) - 1} <= PP(A and B) <= min{PP(A), PP(B)}
 $
-which is the same as the @conjunction-part. #h(1fr) $square$
+which is the same as @conjunction-part. #h(1fr) $square$
 
 #pagebreak()
 
@@ -80,7 +74,7 @@ On the other hand, we go through similar steps to find
 $
   PP(A) + PP(B) - max{0, PP(A) + PP(B) - 1} &= cases(
     PP(A) + PP(B) &" if" PP(A) + PP(B) < 1,
-    1 &" if" PP(A) + PP(B) > 1.
+    1 &" if" PP(A) + PP(B) > 1
   ) \
   &= min{1, PP(A) + PP(B)}.
 $
