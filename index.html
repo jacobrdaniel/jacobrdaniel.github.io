@@ -632,38 +632,105 @@ float box(vec3 o,vec3 d,vec3 h,out vec3 n){
   n=-sign(d)*step(a.yzx,a)*step(a.zxy,a);
   return t>min(min(b.x,b.y),b.z)?1e3:t;
 }
-// The satellite at v, in half-spans from its middle: a gold body, two solar panels turned to the sun, a dish facing Earth.
-vec4 satellite(vec2 v,vec3 L){
+// Where a ray enters a rod of radius r from a to b (1e3 if it misses), and the normal there.
+float rod(vec3 o,vec3 d,vec3 a,vec3 b,float r,out vec3 n){
+  vec3 s=b-a,e=o-a;n=vec3(0.);
+  float ss=dot(s,s),sd=dot(s,d),se=dot(s,e),A=ss-sd*sd,B=ss*dot(e,d)-se*sd,q=B*B-A*(ss*dot(e,e)-se*se-r*r*ss);
+  if(q<0.)return 1e3;
+  q=sqrt(q);
+  float t=(-B-q)/A,y=se+t*sd;
+  if(y>0.&&y<ss){n=(e+t*d-s*y/ss)/r;return t;}
+  t=((y<0.?0.:ss)-se)/sd;  // the flat ends
+  if(abs(B+A*t)>=q)return 1e3;
+  n=s*sign(y)/sqrt(ss);
+  return t;
+}
+float rand(vec2 v){return fract(sin(dot(v,vec2(12.99,78.23)))*43758.5);}
+// The satellite, in half-spans from its middle. Columns of body and wing are the parts' own axes: x along the panels,
+// y away from Earth (body) or out of the panels' sunny side (wing). The dish hangs at DISH and opens toward aim.
+mat3 body,wing;vec3 aim;
+const vec3 DISH=vec3(0.,-.33,0.);
+const int FOIL=0,METAL=1,DARK=2,PANEL=3,WHITE=4;
+float T;vec3 N;int part;  // nearest hit so far: distance, normal, what was hit
+void hit(float t,vec3 n,int what){if(t>0.&&t<T){T=t;N=n;part=what;}}
+void trace(vec3 o,vec3 d){
+  T=1e3;
+  vec3 n,a,b,ow=o*wing,dw=d*wing;float t;
+  // Wings: three hinged panels each, held by a V of struts.
+  for(float i=-1.;i<2.;i+=2.){
+    t=box(ow-vec3(i*.66,0.,0.),dw,vec3(.32,.009,.2),n);
+    vec3 at=ow+dw*t;
+    float gap=abs(abs(abs(at.x)-.66)-.1075);
+    if(gap>.007||abs(abs(at.z)-.12)<.02)hit(t,wing*n,PANEL);
+    for(float j=-1.;j<2.;j+=2.){t=rod(ow,dw,vec3(i*.21,0.,0.),vec3(i*.345,0.,j*.13),.008,n);hit(t,wing*n,METAL);}
+  }
+  t=rod(ow,dw,vec3(-.23,0.,0.),vec3(.23,0.,0.),.03,n);hit(t,wing*n,METAL);  // the axle that turns them
+  float m=dot(o,d);
+  if(dot(o,o)-m*m>.36)return;  // too far from the middle to meet the rest
+  vec3 ob=o*body,db=d*body;
+  t=box(ob,db,vec3(.155,.2,.155),n);hit(t,body*n,FOIL);
+  t=box(ob-vec3(0.,.212,0.),db,vec3(.172,.014,.172),n);hit(t,body*n,METAL);
+  t=box(ob+vec3(0.,.212,0.),db,vec3(.172,.014,.172),n);hit(t,body*n,METAL);
+  // On top the engine and two whip antennas; below, a camera and the dish on its mast.
+  t=rod(ob,db,vec3(0.,.22,0.),vec3(0.,.27,0.),.035,n);hit(t,body*n,METAL);
+  t=rod(ob,db,vec3(0.,.265,0.),vec3(0.,.33,0.),.065,n);hit(t,body*n,DARK);
+  for(float i=-1.;i<2.;i+=2.){t=rod(ob,db,vec3(i*.14,.22,0.),vec3(i*.2,.45,0.),.007,n);hit(t,body*n,WHITE);}
+  t=rod(ob,db,vec3(.12,-.22,.09),vec3(.12,-.3,.09),.035,n);hit(t,body*n,DARK);
+  t=rod(ob,db,vec3(0.,-.22,0.),DISH,.02,n);hit(t,body*n,METAL);
+  // Dish: the cap of a sphere, seen from outside or, through its opening, from inside. A tripod holds the feed at its focus.
+  vec3 e=ob-DISH-aim*.3;
+  float k=dot(e,db),q=k*k-dot(e,e)+.09;
+  if(q>0.)for(float i=-1.;i<2.;i+=2.){
+    t=-k+i*sqrt(q);a=e+db*t;
+    if(dot(a,aim)<-.215)hit(t,body*a/.3*(dot(a,db)>0.?-1.:1.),WHITE);
+  }
+  a=normalize(cross(aim,vec3(0.,0.,1.)));b=cross(aim,a);
+  vec3 feed=DISH+aim*.19;
+  t=rod(ob,db,feed-aim*.025,feed+aim*.025,.026,n);hit(t,body*n,DARK);
+  for(float i=0.;i<3.;i++){
+    t=rod(ob,db,DISH+aim*.085+.205*(a*cos(i*2.094+.5)+b*sin(i*2.094+.5)),feed,.005,n);hit(t,body*n,METAL);
+  }
+}
+void pose(vec3 L){
   // The panels spread along the direction of flight, with the whole craft turned a little so two sides show.
   vec3 up=normalize(sat),side=normalize(cross(up,orbit)+.45*orbit);side=normalize(side-up*dot(side,up));
   vec3 facing=normalize(cross(side,cross(L+vec3(0.,0.,.9),side)));
-  mat3 body=mat3(side,up,cross(side,up)),wing=mat3(side,facing,cross(side,facing));  // columns are the parts' own axes
-  vec3 o=vec3(v,2.),d=vec3(0.,0.,-1.),n,N=vec3(0.,0.,1.),c=vec3(0.);
-  float t=1e3,h,gloss=0.;
-  vec3 ob=o*body,db=d*body,ow=o*wing,dw=d*wing;
-  h=box(ob,db,vec3(.17,.23,.17),n);
-  if(h<t){t=h;N=body*n;c=vec3(1.,.72,.3);gloss=.35;}
-  h=box(ow,dw,vec3(.95,.018,.018),n);
-  if(h<t){t=h;N=wing*n;c=vec3(.75);}
-  for(float i=-1.;i<2.;i+=2.){
-    vec3 at=ow-vec3(i*.65,0.,0.);
-    h=box(at,dw,vec3(.35,.012,.2),n);
-    if(h<t){
-      t=h;N=wing*n;gloss=.5;
-      vec2 cell=abs(fract((at+dw*h).xz/vec2(.14,.2)+.5*vec2(1.,0.))-.5);  // solar cells: thin pale lines on blue
-      c=mix(vec3(.1,.22,.62),vec3(.7,.8,.95),max(smoothstep(.41,.47,cell.x),smoothstep(.43,.48,cell.y)));
+  body=mat3(side,up,cross(side,up));wing=mat3(side,facing,cross(side,facing));
+  aim=normalize(vec3(-.25,-1.,0.)+.9*vec3(0.,0.,1.)*body);  // down at Earth, and enough toward us to see into the dish
+}
+// Its color at v; call pose first. Lit by the sun L, with its own shadows, and faintly from below by the blue Earth.
+vec4 satellite(vec2 v,vec3 L){
+  vec3 o=vec3(v,2.),d=vec3(0.,0.,-1.);
+  trace(o,d);
+  if(T>100.)return vec4(0.);
+  vec3 at=o+d*T,n=N,c=vec3(.62,.65,.7);float gloss=.4,sharp=24.;
+  if(part==FOIL){
+    // Crinkled gold foil: two overlaid sets of small facets, each facet tilted its own way. Two sides carry a white radiator with dark slats.
+    vec3 q=at*body,m=abs(n*body);
+    vec2 f=m.x>.5?q.zy:q.xy,id=floor(mat2(.8,.6,-.6,.8)*f/.034),id2=floor(mat2(.96,-.28,.28,.96)*f/vec2(.05,.027));
+    c=mix(vec3(1.,.6,.18),vec3(1.,.8,.4),.5*rand(id)+.5*rand(id2));gloss=.9;sharp=14.;
+    n=normalize(n+(vec3(rand(id+3.),rand(id+7.),rand(id+11.))+vec3(rand(id2+5.),rand(id2+9.),rand(id2+13.))-1.)*.55);
+    if(m.z>.5&&abs(f.x)<.115&&abs(f.y+.02)<.12){
+      n=N;gloss=.15;c=vec3(.93,.95,1.)*mix(.45,1.,smoothstep(.1,.22,abs(fract(f.y/.048)-.5)));
     }
-  }
-  // Dish: the cap of a sphere below the body, seen from outside or, through its opening, from inside.
-  vec3 e=ob+vec3(0.,.6,0.);
-  float b=dot(e,db),q=b*b-dot(e,e)+.1156;
-  if(q>0.)for(float i=-1.;i<2.;i+=2.){
-    h=-b+i*sqrt(q);vec3 hit=e+db*h;
-    if(h<t&&hit.y>.13){t=h;N=body*hit;N=normalize(dot(N,d)>0.?-N:N);c=vec3(.92);gloss=.1;}
-  }
-  if(t>100.)return vec4(0.);
-  float glint=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),24.)*gloss;
-  return vec4(c*(.32+.85*max(0.,dot(N,L)))+vec3(.04,.08,.16)+glint,1.);
+  }else if(part==PANEL){
+    vec3 q=at*wing;
+    vec2 f=vec2(abs(abs(q.x)-.66),abs(q.z));
+    f.x=f.x>.1075?f.x-.215:f.x;  // from the middle of its own panel
+    if(dot(n,wing[1])>.5){
+      // Solar cells: blue squares with clipped corners, each a slightly different blue, in a silver frame.
+      vec2 g=vec2(f.x+.1,q.z+.2)/.05,cell=abs(fract(g)-.5);
+      float line=max(smoothstep(.41,.48,max(cell.x,cell.y)),smoothstep(.76,.84,cell.x+cell.y));
+      c=mix(mix(vec3(.05,.12,.42),vec3(.1,.24,.7),rand(floor(g)+floor(q.x/.215)*9.)),vec3(.6,.72,.92),line*.8);
+      gloss=.7;sharp=10.;
+    }else c=vec3(.75,.62,.42);
+    if(abs(f.x)>.093||f.y>.192)c=vec3(.8,.83,.88);
+  }else if(part==DARK){c=vec3(.13,.14,.17);gloss=.6;}
+  else if(part==WHITE){c=vec3(.93,.94,.96);gloss=.12;}
+  float sun=max(0.,dot(n,L)),glint=pow(max(0.,dot(n,normalize(L+vec3(0.,0.,1.)))),sharp)*gloss,earth=max(0.,-dot(n,body[1]));
+  if(dot(N,L)>0.){trace(at+N*.004,L);if(T<100.){sun*=.25;glint*=.1;}}
+  // No brighter than its alpha, here or once faded: browsers may show anything else in wrong colors.
+  return vec4(min(c*(.3+.95*sun+vec3(.2,.34,.55)*earth)+mix(vec3(1.),c,.5)*glint,1.),1.);
 }
 void main(){
   // The card is a pane of liquid glass: what is behind it is frosted, and bent outward along the pane's edge.
@@ -678,14 +745,15 @@ void main(){
   // Satellite, averaged over a small disc: under a pixel wide for smooth edges, wider behind the glass to frost it.
   vec4 craft=vec4(0.);
   vec2 off=(p-sat.xy)/satSize;
-  if(dot(off,off)<2.){
+  if(dot(off,off)<1.3){
+    pose(L);
     for(int i=0;i<16;i++){
       float a=float(i)*2.39996;
-      craft+=satellite(off+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/16.)*mix(.6,3.5,glass)*px/(R*satSize),L)/16.;
+      craft+=satellite(off+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/16.)*mix(.6,1.6,glass)*px/(R*satSize),L)/16.;
     }
-    craft*=mix(1.,.6,glass)*mix(1.,.8,light);  // fainter behind the text
-    float blink=pow(max(0.,sin(time*2.6)),12.),far=length(off-normalize(sat).xy*.27);
-    craft+=vec4(1.,.16,.1,.8)*blink*(exp(-far*far*160.)+.3*exp(-far*far*14.))*(1.-craft.a*.3);
+    craft*=mix(1.,.75,glass)*mix(1.,.8,light);  // fainter behind the text
+    float blink=pow(max(0.,sin(time*2.6)),12.),far=length(off-(body*vec3(.2,.45,0.)).xy);  // on an antenna's tip
+    craft+=vec4(1.,.16,.1,1.)*blink*(exp(-far*far*160.)+.3*exp(-far*far*14.))*(1.-craft.a*.3);
     craft=min(craft,1.);
   }
   if(r>1.2){color=craft;return;}
@@ -783,7 +851,7 @@ void main(){
     canvas.width=Math.round(W*k);canvas.height=Math.round(H*k);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.uniform2f(loc.center,W/2*k,(H-top-R)*k);gl.uniform1f(loc.R,R*k);
-    gl.uniform1f(loc.satSize,Math.min(48,Math.max(28,W*.034))/R);gl.uniform1f(loc.px,k);
+    gl.uniform1f(loc.satSize,Math.min(72,Math.max(38,W*.046))/R);gl.uniform1f(loc.px,k);
     draw();
   };
   place();
