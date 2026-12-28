@@ -217,18 +217,3 @@ $
   = PP((union.big_(n=1)^(oo) A_n)^c) = PP(inter.big_(n=1)^(oo) A_n),
 $
 quickly completing this corollary. #h(1fr) $square$
-
-#pagebreak()
-
-= Functions Related to Random Variables
-== Discrete Random Variables
-Let $X : Omega mapsto RR$ be some random variable. Then, $X$ is more specifically referred to as a _discrete random_ variable
-if and only if its support $S_X$ is _countable_ (i.e. it is either finite or countably infinite). Recall that a countably
-infinite set is one such that all of its elements can be paired/mapped one-to-one with the set of natural numbers $NN$.
-
-=== Probability Mass Functions (PMFs)
-
-
-
-
-== Continuous Random Variables
