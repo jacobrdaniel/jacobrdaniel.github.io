@@ -596,7 +596,8 @@ addEventListener("DOMContentLoaded",()=>{
 // Background: the Earth turning in space, with a green ping on Clemson, SC. One WebGL shader ray-casts the globe onto a
 // fixed canvas (.earth in style.css) behind the page: the day map with drifting clouds, city lights on the night side, a
 // thin atmosphere. It is seen from close by: the globe is wider than the screen and its horizon curves across the top.
-// Visitors who prefer reduced motion get a still globe with Clemson in front; without WebGL 2 the page has a plain background.
+// A small satellite follows the horizon from left to right, just above it, then comes around again.
+// Visitors who prefer reduced motion get a still globe with Clemson in front and a still satellite; without WebGL 2 the page has a plain background.
 // Maps in earth/: NASA's Blue Marble (October), its cloud layer and Black Marble, all public domain. They hold only latitudes
 // 90 to -22.5, since the rest never comes into view. The small day map shows first; big screens then swap in the sharp one.
 addEventListener("DOMContentLoaded",async()=>{
@@ -610,6 +611,7 @@ in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
 precision highp float;
 uniform vec4 card;uniform vec2 center;uniform float R,px,lon0,tilt,time,light,strength;uniform vec3 clemson;
 uniform sampler2D day,night,clouds;
+uniform vec3 sat,orbit;uniform float satSize;  // satellite: position and half its span in globe radii; orbit is its orbit's axis
 out vec4 color;
 const float PI=3.14159265,FROST=9.;
 // Longitude jumps from one edge of the map to the other; taking the smaller of two derivatives hides the seam.
@@ -623,6 +625,46 @@ vec3 map(sampler2D t,vec2 uv,float frost){
   a*=.8;b*=.8;
   return (textureGrad(t,uv,a,b).rgb+textureGrad(t,uv+m,a,b).rgb+textureGrad(t,uv-m,a,b).rgb+textureGrad(t,uv+n,a,b).rgb+textureGrad(t,uv-n,a,b).rgb)/5.;
 }
+// Where a ray enters a box of half-size h centered at 0 (1e3 if it misses), and the normal there.
+float box(vec3 o,vec3 d,vec3 h,out vec3 n){
+  vec3 m=1./(d+vec3(1e-5)),k=abs(m)*h,a=-m*o-k,b=-m*o+k;
+  float t=max(max(a.x,a.y),a.z);
+  n=-sign(d)*step(a.yzx,a)*step(a.zxy,a);
+  return t>min(min(b.x,b.y),b.z)?1e3:t;
+}
+// The satellite at v, in half-spans from its middle: a gold body, two solar panels turned to the sun, a dish facing Earth.
+vec4 satellite(vec2 v,vec3 L){
+  // The panels spread along the direction of flight, with the whole craft turned a little so two sides show.
+  vec3 up=normalize(sat),side=normalize(cross(up,orbit)+.45*orbit);side=normalize(side-up*dot(side,up));
+  vec3 facing=normalize(cross(side,cross(L+vec3(0.,0.,.9),side)));
+  mat3 body=mat3(side,up,cross(side,up)),wing=mat3(side,facing,cross(side,facing));  // columns are the parts' own axes
+  vec3 o=vec3(v,2.),d=vec3(0.,0.,-1.),n,N=vec3(0.,0.,1.),c=vec3(0.);
+  float t=1e3,h,gloss=0.;
+  vec3 ob=o*body,db=d*body,ow=o*wing,dw=d*wing;
+  h=box(ob,db,vec3(.17,.23,.17),n);
+  if(h<t){t=h;N=body*n;c=vec3(1.,.72,.3);gloss=.35;}
+  h=box(ow,dw,vec3(.95,.018,.018),n);
+  if(h<t){t=h;N=wing*n;c=vec3(.75);}
+  for(float i=-1.;i<2.;i+=2.){
+    vec3 at=ow-vec3(i*.65,0.,0.);
+    h=box(at,dw,vec3(.35,.012,.2),n);
+    if(h<t){
+      t=h;N=wing*n;gloss=.5;
+      vec2 cell=abs(fract((at+dw*h).xz/vec2(.14,.2)+.5*vec2(1.,0.))-.5);  // solar cells: thin pale lines on blue
+      c=mix(vec3(.1,.22,.62),vec3(.7,.8,.95),max(smoothstep(.41,.47,cell.x),smoothstep(.43,.48,cell.y)));
+    }
+  }
+  // Dish: the cap of a sphere below the body, seen from outside or, through its opening, from inside.
+  vec3 e=ob+vec3(0.,.6,0.);
+  float b=dot(e,db),q=b*b-dot(e,e)+.1156;
+  if(q>0.)for(float i=-1.;i<2.;i+=2.){
+    h=-b+i*sqrt(q);vec3 hit=e+db*h;
+    if(h<t&&hit.y>.13){t=h;N=body*hit;N=normalize(dot(N,d)>0.?-N:N);c=vec3(.92);gloss=.1;}
+  }
+  if(t>100.)return vec4(0.);
+  float glint=pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),24.)*gloss;
+  return vec4(c*(.32+.85*max(0.,dot(N,L)))+vec3(.04,.08,.16)+glint,1.);
+}
 void main(){
   // The card is a pane of liquid glass: what is behind it is frosted, and bent outward along the pane's edge.
   vec2 half_=card.zw*.5,c0=gl_FragCoord.xy-card.xy-half_,e=abs(c0)-half_+20.*px;
@@ -631,10 +673,23 @@ void main(){
   vec2 outward=e.x>0.&&e.y>0.?normalize(e)*sign(c0):e.x>e.y?vec2(sign(c0.x),0.):vec2(0.,sign(c0.y));
   vec2 p=(gl_FragCoord.xy+outward*bend*26.*px-center)/R;
   float r=length(p);
-  if(r>1.2){color=vec4(0.);return;}
-  float aa=max(px,frost*.8)/R,edge=1.-smoothstep(1.-aa,1.+aa,r);
   // Sunlight comes from the right, so the sidebar is over the night side; in the light theme it is day all over.
   vec3 L=normalize(mix(vec3(.85,.3,.45),vec3(0.,.35,.9),light));
+  // Satellite, averaged over a small disc: under a pixel wide for smooth edges, wider behind the glass to frost it.
+  vec4 craft=vec4(0.);
+  vec2 off=(p-sat.xy)/satSize;
+  if(dot(off,off)<2.){
+    for(int i=0;i<16;i++){
+      float a=float(i)*2.39996;
+      craft+=satellite(off+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/16.)*mix(.6,3.5,glass)*px/(R*satSize),L)/16.;
+    }
+    craft*=mix(1.,.6,glass)*mix(1.,.8,light);  // fainter behind the text
+    float blink=pow(max(0.,sin(time*2.6)),12.),far=length(off-normalize(sat).xy*.27);
+    craft+=vec4(1.,.16,.1,.8)*blink*(exp(-far*far*160.)+.3*exp(-far*far*14.))*(1.-craft.a*.3);
+    craft=min(craft,1.);
+  }
+  if(r>1.2){color=craft;return;}
+  float aa=max(px,frost*.8)/R,edge=1.-smoothstep(1.-aa,1.+aa,r);
   // Sphere normal, first as seen, then turned to Earth's axes (y through the north pole, z through longitude lon0).
   vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
   float s=sin(tilt),c=cos(tilt);
@@ -668,7 +723,7 @@ void main(){
   // Atmosphere outside the edge, brighter toward the sun.
   float halo=exp(-max(r-1.,0.)*22.)*(1.-edge)*mix(.25+.5*max(0.,dot(normalize(p+1e-5),normalize(L.xy))),.45,light)*(1.-smoothstep(1.12,1.2,r));
   halo*=mix(.4+strength*.6,strength,light);
-  color=vec4(col*edge+vec3(.3,.6,1.)*halo,edge+halo);
+  color=craft+vec4(col*edge+vec3(.3,.6,1.)*halo,edge+halo)*(1.-craft.a);
 }`;
   const prog=gl.createProgram();
   for(const [type,src] of[[gl.VERTEX_SHADER,VERT],[gl.FRAGMENT_SHADER,FRAG]]){
@@ -683,9 +738,18 @@ void main(){
   gl.enableVertexAttribArray(gl.getAttribLocation(prog,"p"));
   gl.vertexAttribPointer(gl.getAttribLocation(prog,"p"),2,gl.FLOAT,false,0,0);
   const u=n=>gl.getUniformLocation(prog,n),rad=Math.PI/180;
-  const loc=Object.fromEntries(["card","center","R","px","lon0","time","light","strength"].map(n=>[n,u(n)]));
+  const loc=Object.fromEntries(["card","center","R","px","lon0","time","light","strength","sat","satSize"].map(n=>[n,u(n)]));
   gl.uniform1f(u("tilt"),TILT*rad);
   gl.uniform3f(u("clemson"),CLEMSON[0]*rad,CLEMSON[1]*rad,0);
+  // Satellite orbit: a circle of ORBIT.r globe radii seen almost face on, so it stays just above the horizon and clear of the sidebar's text.
+  // Only the arc from angle FROM to TO (degrees) is flown, in PASS seconds; both ends are off screen, so it can start over.
+  const ORBIT={r:1.12,lean:.97,roll:10*rad,FROM:140,TO:20,PASS:45};
+  const [cr,sr,lz]=[Math.cos(ORBIT.roll),Math.sin(ORBIT.roll),Math.sqrt(1-ORBIT.lean**2)];
+  gl.uniform3f(u("orbit"),sr*lz,-cr*lz,ORBIT.lean);
+  const satellite=t=>{
+    const a=(ORBIT.FROM+(ORBIT.TO-ORBIT.FROM)*(t/ORBIT.PASS%1))*rad,x=Math.cos(a)*ORBIT.r,y=Math.sin(a)*ORBIT.r;
+    gl.uniform3f(loc.sat,x*cr-y*sr*ORBIT.lean,x*sr+y*cr*ORBIT.lean,y*lz);
+  };
   const texture=async(name,file,unit)=>{
     const img=new Image();img.src="earth/"+file+".webp";await img.decode();
     gl.activeTexture(gl.TEXTURE0+unit);
@@ -703,6 +767,7 @@ void main(){
     gl.uniform1f(loc.time,still.matches?1.2:t);
     gl.uniform1f(loc.lon0,((CLEMSON[1]+12-(still.matches?0:t*360/TURN))%360)*rad);  // west to east, from just past Clemson
     const light=root.dataset.theme==="light",wide=innerWidth>768;
+    satellite(still.matches?(wide?38:27):t+6);  // already on its way in when the page opens; when still, in open sky
     gl.uniform1f(loc.light,light?1:0);gl.uniform1f(loc.strength,light?.3:(wide?.62:.45));
     const b=card.getBoundingClientRect();
     gl.uniform4f(loc.card,b.left*K,(H-b.bottom)*K,b.width*K,b.height*K);
@@ -717,7 +782,8 @@ void main(){
     const wide=W>768,R=wide?Math.max(W*.62,H*.8):Math.max(W*1.1,H*.55),top=H*(wide?.16:.25);
     canvas.width=Math.round(W*k);canvas.height=Math.round(H*k);
     gl.viewport(0,0,canvas.width,canvas.height);
-    gl.uniform2f(loc.center,W/2*k,(H-top-R)*k);gl.uniform1f(loc.R,R*k);gl.uniform1f(loc.px,k);
+    gl.uniform2f(loc.center,W/2*k,(H-top-R)*k);gl.uniform1f(loc.R,R*k);
+    gl.uniform1f(loc.satSize,Math.min(48,Math.max(28,W*.034))/R);gl.uniform1f(loc.px,k);
     draw();
   };
   place();
