@@ -2369,6 +2369,48 @@ addEventListener("DOMContentLoaded",()=>{
     <!-- /typst-article -->
   </div>
 </section>
+<section class="page article bound-article" id="page-bound-holder" data-parent="bounds" hidden>
+  <a class="back-link" href="#bounds:holder">&larr; Probability Bounds</a>
+  <h2>Hölder's inequality</h2>
+  <p class="article-meta">Probability Bounds</p>
+  <p class="bound-lineage" data-bound="holder"></p>
+  <div class="article-body">
+    <!-- typst-article src="docs/bounds/holder.typ" -->
+<p><strong>(Young’s Inequality).</strong> Fix <math><mi>𝑎</mi><mo>,</mo><mi>𝑏</mi><mo>></mo><mn>0</mn></math> and <math><mi>𝑝</mi><mo>,</mo><mi>𝑞</mi><mo>></mo><mn>1</mn></math> such that</p>
+<div class="equation"><div class="math-block"><math display="block"><mfrac><mn>1</mn><mi>𝑝</mi></mfrac><mo>+</mo><mfrac><mn>1</mn><mi>𝑞</mi></mfrac><mo>=</mo><mn>1</mn><mi>.</mi></math></div>
+<span class="eq-num">(1)</span></div>
+<p>Then,</p>
+<div class="equation"><div class="math-block"><math display="block"><mfrac><msup><mi>𝑎</mi><mi>𝑝</mi></msup><mi>𝑝</mi></mfrac><mo>+</mo><mfrac><msup><mi>𝑏</mi><mi>𝑞</mi></msup><mi>𝑞</mi></mfrac><mo>≥</mo><mi>𝑎</mi><mi>𝑏</mi><mi>.</mi></math></div>
+<span class="eq-num">(2)</span></div>
+<p>By using this famous inequality, some results to come will be much easier to prove.</p>
+<p><strong>Theorem (Hölder’s Inequality).</strong> Let <math><mi>𝑋</mi><mo>,</mo><mi>𝑌</mi></math> be random variables and fix <math><mi>𝑝</mi><mo>,</mo><mi>𝑞</mi><mo>></mo><mn>1</mn></math> such that</p>
+<div class="equation"><div class="math-block"><math display="block"><mfrac><mn>1</mn><mi>𝑝</mi></mfrac><mo>+</mo><mfrac><mn>1</mn><mi>𝑞</mi></mfrac><mo>=</mo><mn>1</mn><mi>.</mi></math></div>
+<span class="eq-num">(3)</span></div>
+<p>Then,</p>
+<div class="equation"><div class="math-block"><math display="block"><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow><mo>≤</mo><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑝</mi></mfrac></msup><mspace width="0.2778em"/><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑞</mi></mfrac></msup><mi>.</mi></math></div>
+<span class="eq-num">(4)</span></div>
+<p><em>Proof.</em> Define <math><mi>𝑎</mi><mo>,</mo><mi>𝑏</mi><mo>></mo><mn>0</mn></math> as</p>
+<div class="equation"><div class="math-block"><math display="block"><mi>𝑎</mi><mo>≔</mo><mfrac><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑝</mi></mfrac></msup></mfrac><mo rspace="0em">,</mo><mspace width="2em"/><mi>𝑏</mi><mo>≔</mo><mfrac><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑞</mi></mfrac></msup></mfrac><mi>.</mi></math></div>
+<span class="eq-num">(5)</span></div>
+<p>Then, by using Young’s inequality, we have</p>
+<div class="equation"><div class="math-block"><math display="block"><mfrac><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mrow><mi>𝑝</mi><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mo>]</mo></mrow></mrow></mfrac><mo>+</mo><mfrac><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mrow><mi>𝑞</mi><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mo>]</mo></mrow></mrow></mfrac><mo>≥</mo><mfrac><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mrow><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑝</mi></mfrac></msup><mspace width="0.2222em"/><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑞</mi></mfrac></msup></mrow></mfrac><mi>.</mi></math></div>
+<span class="eq-num">(6)</span></div>
+<p>By taking the expectation on the left hand side of the inequality, we have</p>
+<div class="equation"><div class="math-block"><math display="block"><mfrac><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mo>]</mo></mrow></mrow><mrow><mi>𝑝</mi><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mo>]</mo></mrow></mrow></mfrac><mo>+</mo><mfrac><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mo>]</mo></mrow></mrow><mrow><mi>𝑞</mi><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mo>]</mo></mrow></mrow></mfrac><mo>=</mo><mfrac><mn>1</mn><mi>𝑝</mi></mfrac><mo>+</mo><mfrac><mn>1</mn><mi>𝑞</mi></mfrac><mo>=</mo><mn>1</mn><mi>.</mi></math></div>
+<span class="eq-num">(7)</span></div>
+<p>And on the right hand, side we have</p>
+<div class="equation"><div class="math-block"><math display="block"><mfrac><mrow><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow></mrow><mrow><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑝</mi></mfrac></msup><mspace width="0.2222em"/><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑞</mi></mfrac></msup></mrow></mfrac><mi>.</mi></math></div>
+<span class="eq-num">(8)</span></div>
+<p>Thus, the total inequality becomes</p>
+<div class="equation"><div class="math-block"><math display="block"><mfrac><mrow><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow></mrow><mrow><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑝</mi></mfrac></msup><mspace width="0.2222em"/><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑞</mi></mfrac></msup></mrow></mfrac><mo>≤</mo><mn>1</mn><mo rspace="0em">,</mo></math></div>
+<span class="eq-num">(9)</span></div>
+<p>which obviously becomes</p>
+<div class="equation"><div class="math-block"><math display="block"><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow><mo>≤</mo><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑋</mi><mo>|</mo></mrow><mi>𝑝</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑝</mi></mfrac></msup><mspace width="0.2222em"/><msup><mrow><mo>{</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mrow><mo>|</mo><mi>𝑌</mi><mo>|</mo></mrow><mi>𝑞</mi></msup><mo>]</mo></mrow></mrow><mo>}</mo></mrow><mfrac><mn>1</mn><mi>𝑞</mi></mfrac></msup></math></div>
+<span class="eq-num">(10)</span></div>
+<p>which is the desired result.<span style="white-space: pre-wrap">&#x20;</span> <span class="push-right"><math><mi>□</mi></math></span></p>
+    <!-- /typst-article -->
+  </div>
+</section>
 <section class="page article bound-article" id="page-bound-frechet" data-parent="bounds" hidden>
   <a class="back-link" href="#bounds:frechet">&larr; Probability Bounds</a>
   <h2>Fréchet inequalities</h2>
@@ -2427,6 +2469,39 @@ addEventListener("DOMContentLoaded",()=>{
 <div class="equation"><div class="math-block"><math display="block"><mo lspace="0em" rspace="0em">max</mo><mrow><mo>{</mo><mrow><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐴</mi><mo>)</mo></mrow><mo>,</mo><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐵</mi><mo>)</mo></mrow></mrow><mo>}</mo></mrow><mo>≤</mo><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝐴</mi><mo>∨</mo><mi>𝐵</mi></mrow><mo>)</mo></mrow><mo>≤</mo><mo form="prefix" lspace="0em" rspace="0em">min</mo><mrow><mo>{</mo><mrow><mn>1</mn><mo>,</mo><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐴</mi><mo>)</mo></mrow><mo>+</mo><mi>ℙ</mi><mrow><mo>(</mo><mi>𝐵</mi><mo>)</mo></mrow></mrow><mo>}</mo></mrow></math></div>
 <span class="eq-num">(16)</span></div>
 <p>which is the same as <a href="#frechet-disjunction-part">Equation 2</a>.<span style="white-space: pre-wrap">&#x20;</span> <span class="push-right"><math><mi>□</mi></math></span></p>
+    <!-- /typst-article -->
+  </div>
+</section>
+<section class="page article bound-article" id="page-bound-cauchy-schwartz" data-parent="bounds" hidden>
+  <a class="back-link" href="#bounds:cauchy-schwartz">&larr; Probability Bounds</a>
+  <h2>Cauchy schwartz</h2>
+  <p class="article-meta">Probability Bounds</p>
+  <p class="bound-lineage" data-bound="cauchy-schwartz"></p>
+  <div class="article-body">
+    <!-- typst-article src="docs/bounds/cauchy-schwartz.typ" -->
+<p><strong>Lemma.</strong> Let <math><mi>𝑋</mi><mo>,</mo><mi>𝑌</mi></math> be two random variables. Then,</p>
+<div class="equation"><div class="math-block"><math display="block"><mrow><mo>|</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>]</mo></mrow></mrow><mo>|</mo></mrow><mo>≤</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow><mi>.</mi></math></div>
+<span class="eq-num">(1)</span></div>
+<p><em>Proof.</em></p>
+<div class="equation"><div class="math-block"><math display="block"><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow><mo>=</mo><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑋</mi></msub></mrow></munder><munder><mo form="prefix" lspace="0em" rspace="0em">∑</mo><mrow><mi>𝑦</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑌</mi></msub></mrow></munder><mrow><mo>|</mo><mrow><mi>𝑥</mi><mi>𝑦</mi></mrow><mo>|</mo></mrow><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>=</mo><mi>𝑥</mi><mo>,</mo><mi>𝑌</mi><mo>=</mo><mi>𝑦</mi></mrow><mo>)</mo></mrow><mo>≥</mo><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑋</mi></msub></mrow></munder><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑦</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑌</mi></msub></mrow></munder><mi>𝑥</mi><mi>𝑦</mi><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>=</mo><mi>𝑥</mi><mo>,</mo><mi>𝑌</mi><mo>=</mo><mi>𝑦</mi></mrow><mo>)</mo></mrow><mo>=</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>]</mo></mrow><mi>.</mi></math></div>
+<span class="eq-num">(2)</span></div>
+<p>and</p>
+<div class="equation"><div class="math-block"><math display="block"><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>]</mo></mrow><mo>=</mo><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑋</mi></msub></mrow></munder><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑦</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑌</mi></msub></mrow></munder><mi>𝑥</mi><mi>𝑦</mi><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>=</mo><mi>𝑥</mi><mo>,</mo><mi>𝑌</mi><mo>=</mo><mi>𝑦</mi></mrow><mo>)</mo></mrow><mo>≥</mo><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑋</mi></msub></mrow></munder><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑦</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑌</mi></msub></mrow></munder><mo form="prefix">−</mo><mrow><mo>|</mo><mrow><mi>𝑥</mi><mi>𝑦</mi></mrow><mo>|</mo></mrow><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>=</mo><mi>𝑥</mi><mo>,</mo><mi>𝑌</mi><mo>=</mo><mi>𝑦</mi></mrow><mo>)</mo></mrow><mo>=</mo><mo form="prefix">−</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow><mi>.</mi></math></div>
+<span class="eq-num">(3)</span></div>
+<p>Therefore,</p>
+<div class="equation"><div class="math-block"><math display="block"><mo>−</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow><mo>≤</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>]</mo></mrow><mo>≤</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow><mspace width="2em"/><mo rspace="0.2777777777777778em">∴</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>]</mo></mrow><mo>≤</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow></math></div>
+<span class="eq-num">(4)</span></div>
+<p>finishing the lemma (<em>Note: the continuous case is essentially the same</em>).<span style="white-space: pre-wrap">&#x20;</span> <span class="push-right"><math><mi>□</mi></math></span></p>
+<p><strong>Theorem (Cauchy-Schwartz Inequality).</strong> Let <math><mi>𝑋</mi><mo>,</mo><mi>𝑌</mi></math> be random variables. Then,</p>
+<div class="equation"><div class="math-block"><math display="block"><mrow><mo>|</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>]</mo></mrow></mrow><mo>|</mo></mrow><mo>≤</mo><mrow><mo>|</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><mi>𝑋</mi><mo>]</mo></mrow></mrow><mo>|</mo></mrow><mspace width="0.2222em"/><mrow><mo>|</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><mi>𝑌</mi><mo>]</mo></mrow></mrow><mo>|</mo></mrow><mi>.</mi></math></div>
+<span class="eq-num">(5)</span></div>
+<p><em>Proof.</em> First, using the lemma above, we know that</p>
+<div class="equation"><div class="math-block"><math display="block"><mrow><mo>|</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>]</mo></mrow></mrow><mo>|</mo></mrow><mo>≤</mo><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow><mo rspace="0em">,</mo></math></div>
+<span class="eq-num">(6)</span></div>
+<p>so by showing that the inequality</p>
+<div class="equation"><div class="math-block"><math display="block"><mi>𝔼</mi><mrow><mo>[</mo><mrow><mo>|</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>|</mo></mrow><mo>]</mo></mrow><mo>≤</mo><mrow><mo>|</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><mi>𝑋</mi><mo>]</mo></mrow></mrow><mo>|</mo></mrow><mspace width="0.2222em"/><mrow><mo>|</mo><mrow><mi>𝔼</mi><mrow><mo>[</mo><mi>𝑌</mi><mo>]</mo></mrow></mrow><mo>|</mo></mrow></math></div>
+<span class="eq-num">(7)</span></div>
+<p>holds, we complete the proof. Note that the inequality above is simply Hölder’s inequality with the case of <math><mi>𝑝</mi><mo>=</mo><mi>𝑞</mi><mo>=</mo><mn>2</mn></math>. Thus, we have completed the proof.<span style="white-space: pre-wrap">&#x20;</span> <span class="push-right"><math><mi>□</mi></math></span></p>
     <!-- /typst-article -->
   </div>
 </section>
