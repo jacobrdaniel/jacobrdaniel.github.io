@@ -315,6 +315,8 @@ addEventListener("DOMContentLoaded",()=>{
     const f=b.querySelector(".bf>span"),t=b.querySelector("small");
     f.style.scale=Math.min(.54,(BW-12)/f.offsetWidth,(BH-27)/f.offsetHeight);
     t.style.fontSize="";const k=(BW-10)/t.offsetWidth;if(k<1)t.style.fontSize=11*k+"px";}};
+  // Formulas and names change size when their fonts arrive, which can be after document.fonts says all are loaded: fit them again.
+  const texts=new ResizeObserver(()=>{if(view.clientWidth)fitText();});
   const fromHash=()=>{
     const h=decodeURIComponent(location.hash.slice(1));
     if(h!=="bounds"&&!h.startsWith("bounds:"))return;
@@ -326,7 +328,7 @@ addEventListener("DOMContentLoaded",()=>{
   // Runs as the page is shown, before it is drawn, so the card slides in at its full height with the tree already sized.
   const open=()=>{
     fit();
-    if(!ready){ready=true;fitText();document.fonts?.ready.then(()=>{if(view.clientWidth)fitText();});if(view.scrollWidth>view.clientWidth)view.scrollLeft=(view.scrollWidth-view.clientWidth)/2;}
+    if(!ready){ready=true;fitText();for(const el of world.querySelectorAll(".bf>span,small"))texts.observe(el);if(view.scrollWidth>view.clientWidth)view.scrollLeft=(view.scrollWidth-view.clientWidth)/2;}
     furl();
   };
   const page=root.closest(".page");
@@ -525,7 +527,8 @@ addEventListener("DOMContentLoaded",()=>{
 <script>
 // Background: a globe turning in space, either the Earth or the Moon; #world-toggle switches, and the choice is kept in
 // localStorage ("world") and on <html data-world>. A WebGL shader ray-casts the globe onto a fixed canvas (.globe in style.css)
-// behind the page. It is seen from close by: the globe is wider than the screen and its horizon curves across the top.
+// behind the page, with a few stars in the sky. It is seen from close by: the globe is wider than the screen and its horizon
+// curves across the top.
 //   Earth: the day map with drifting clouds, city lights on the night side, a thin atmosphere and a green ping on Clemson, SC.
 //     A small satellite follows the horizon from left to right, just above it, then comes around again.
 //   Moon: a color map lit using the slopes of the real terrain. An Apollo spacecraft flies the satellite's route, and a small Earth
@@ -763,6 +766,17 @@ vec4 spacecraft(vec2 v,vec3 L){
   return vec4(min(c*(.3+.95*sun+vec3(.2,.34,.55)*earth)+mix(vec3(1.),c,.5)*glint,1.),1.);
 }
 #endif
+// A few stars at v, in CSS pixels: about half the squares of a grid hold one, most of them faint, each twinkling a little.
+vec4 stars(vec2 v,float glass){
+  vec2 id=floor(v/58.);
+  float kind=rand(id+17.);
+  if(kind>.5)return vec4(0.);
+  float size=mix(.75,1.5,pow(kind*2.,5.)),bright=mix(.5,1.,pow(kind*2.,3.))*(.85+.15*sin(time*mix(.6,1.8,rand(id+5.))+kind*90.));
+  vec2 d=v-(id+.1+.8*vec2(rand(id+31.),rand(id+47.)))*58.;
+  size+=glass;bright*=mix(1.,.4,glass);  // blurred and faint behind the text
+  float a=bright*exp(-dot(d,d)/(size*size));
+  return vec4(mix(vec3(1.,.86,.7),vec3(.75,.86,1.),rand(id+71.))*a,a);
+}
 void main(){
   // The card is a pane of liquid glass: what is behind it is frosted, and bent outward along the pane's edge.
   vec2 half_=card.zw*.5,c0=gl_FragCoord.xy-card.xy-half_,e=abs(c0)-half_+20.*px;
@@ -792,9 +806,9 @@ void main(){
 #endif
     craft=min(craft,1.);
   }
+  vec4 sky=stars((p*R+center)/px,glass);
 #ifdef MOON
   // The home planet, small in the black sky.
-  vec4 sky=vec4(0.);
   vec2 g=(p-homeAt.xy)/homeAt.z;
   float gr=length(g);
   if(gr<1.6){
@@ -804,12 +818,12 @@ void main(){
     vec3 e=textureLod(home,vec2((atan(h.x,h.z)+time*.05)/(2.*PI)-.05,.5-asin(clamp(h.y,-1.,1.))/PI),max(0.,log2(82./(R*homeAt.z)))+glass).rgb;
     e=(pow(e,vec3(.72))*1.3+vec3(.2,.45,.9)*pow(1.-gn.z,2.5))*smoothstep(-.12,.5,day)+vec3(.006,.01,.02);
     float glow=exp(-max(gr-1.,0.)*9.)*(1.-disc)*.55*smoothstep(-.7,.6,dot(g/max(gr,.01),normalize(L.xy)))*(1.-smoothstep(1.3,1.6,gr));
-    sky=vec4(min(e,1.)*disc+vec3(.3,.6,1.)*glow,disc+glow)*mix(1.,.8,glass);
+    sky=vec4(min(e,1.)*disc+vec3(.3,.6,1.)*glow,disc+glow)*mix(1.,.8,glass)+sky*(1.-disc);
   }
   float aa=max(px,frost*.8)/R,edge=1.-smoothstep(1.-aa,1.+aa,r);
   if(edge<=0.){color=craft+sky*(1.-craft.a);return;}
 #else
-  if(r>1.2){color=craft;return;}
+  if(r>1.2){color=craft+sky*(1.-craft.a);return;}
   float aa=max(px,frost*.8)/R,edge=1.-smoothstep(1.-aa,1.+aa,r);
 #endif
   // Sphere normal, first as seen, then turned to the globe's axes (y through the north pole, z through longitude lon0).
@@ -861,7 +875,7 @@ void main(){
   // Atmosphere outside the edge, brighter toward the sun.
   float halo=exp(-max(r-1.,0.)*22.)*(1.-edge)*(.25+.5*max(0.,dot(normalize(p+1e-5),normalize(L.xy))))*(1.-smoothstep(1.12,1.2,r));
   halo*=.4+strength*.6;
-  color=craft+vec4(col*edge+vec3(.3,.6,1.)*halo,edge+halo)*(1.-craft.a);
+  color=craft+(vec4(col*edge+vec3(.3,.6,1.)*halo,edge+halo)+sky*(1.-min(edge+halo,1.)))*(1.-craft.a);
 #endif
 }`;
   const rad=Math.PI/180;
