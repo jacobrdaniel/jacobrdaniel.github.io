@@ -1,5 +1,4 @@
 :root{--bg:#000;--fg:#f2f2f2;--muted:#c8c8c8;--faint:#aaa;--line:#3a3a3a;--dot:#2a2a2a;--accent:#fff;--btn-bg:#1a1a1a;--btn-fg:#f2f2f2}
-:root[data-theme="light"]{--bg:#fff;--fg:#111;--muted:#444;--faint:#666;--line:#ccc;--dot:#ddd;--accent:#000;--btn-bg:#f4f4f4;--btn-fg:#111}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--fg);font:19px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -67,7 +66,6 @@ a:hover{color:var(--accent)}
 .term-line{white-space:pre}
 .term .prompt,.term .com{color:var(--faint)}
 .term .str{color:#9ece6a}
-:root[data-theme="light"] .term .str{color:#2f7d32}
 .term .cursor{display:inline-block;width:.55em;height:1.15em;vertical-align:-.2em;background:var(--fg);animation:term-blink 1s steps(1) infinite}
 @keyframes term-in{from{opacity:0;transform:translateY(-6px) scale(.97)}}
 @keyframes term-blink{50%{opacity:0}}
@@ -95,9 +93,6 @@ a:hover{color:var(--accent)}
 .cpe,[data-area="cpe"]{--c:#4ea8ff}
 .ee,[data-area="ee"]{--c:#f5b301}
 .math,[data-area="math"]{--c:#b98cff}
-:root[data-theme="light"] .cpe,:root[data-theme="light"] [data-area="cpe"]{--c:#1769c2}
-:root[data-theme="light"] .ee,:root[data-theme="light"] [data-area="ee"]{--c:#b07800}
-:root[data-theme="light"] .math,:root[data-theme="light"] [data-area="math"]{--c:#7a3fd6}
 
 /* Programs of study: tiles with an animated icon each. They are buttons: clicking one filters the coursework to its area
    (script in index.html), and the selected one lights up in its color. */
@@ -279,7 +274,6 @@ a:hover{color:var(--accent)}
 .doc-text{display:flex;flex-direction:column;min-width:0;flex:1}
 .doc-title{font-weight:600}
 .doc-status{display:inline-block;margin-left:8px;vertical-align:2px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;padding:2px 8px;border-radius:999px;color:#d9a520;border:1px solid currentColor}
-:root[data-theme="light"] .doc-status{color:#9a6b00}
 .doc-meta{font-size:14px;color:var(--faint)}
 .card .doc-summary{margin:6px 0 0;font-size:15px;line-height:1.55;color:var(--muted)}
 .doc .project-link{flex:none}
@@ -520,27 +514,17 @@ pre code.hljs{padding:0}
 .typst{margin:24px 0}
 .typst svg{max-width:100%;height:auto}
 
-#theme-toggle{position:fixed;top:16px;right:16px;z-index:10;display:grid;place-items:center;width:40px;height:40px;padding:0;background:transparent;color:var(--fg);border:0;border-radius:7px;cursor:pointer}
-#theme-toggle:hover{background:transparent;color:var(--accent);opacity:.7}
-#theme-toggle .sun{display:none}
-:root[data-theme="light"] #theme-toggle .sun{display:block}
-:root[data-theme="light"] #theme-toggle .moon{display:none}
-/* Typst output injects a global "svg{fill:none}" rule; keep the icon fills explicit. */
-#theme-toggle .moon path,#theme-toggle .sun circle{fill:currentColor}
-
-/* Earth or Moon in the background: shows the current one, like the theme toggle. Below it where there is room beside the card, else next to it. */
-#world-toggle{position:fixed;top:16px;right:58px;z-index:10;display:grid;place-items:center;width:40px;height:40px;padding:0;background:transparent;color:var(--fg);border:0;border-radius:7px;cursor:pointer}
+/* Earth or Moon in the background: the button shows the current one. */
+#world-toggle{position:fixed;top:16px;right:16px;z-index:10;display:grid;place-items:center;width:40px;height:40px;padding:0;background:transparent;color:var(--fg);border:0;border-radius:7px;cursor:pointer}
 #world-toggle[hidden]{display:none}
 #world-toggle:hover{color:var(--accent);opacity:.7}
 #world-toggle:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
 #world-toggle svg{stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 #world-toggle svg *{fill:none}
 :root:not([data-world="moon"]) #world-toggle .to-moon,:root[data-world="moon"] #world-toggle .to-earth{display:none}
-@media(min-width:1400px){#world-toggle{top:60px;right:16px}}
 
-/* Crossfade between color schemes (see theme toggle in index.html). */
-/* Every part of the page (root and the named card) fades on the same timing, so nothing switches ahead of the rest. */
-::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.9s;animation-timing-function:cubic-bezier(.4,0,.2,1)}
+/* Animated changes of the page (view transitions) all ease the same way. */
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-timing-function:cubic-bezier(.4,0,.2,1)}
 
 /* Page switches (html.page-nav): only the card animates, old content slides out left, new slides in from the right. */
 html.page-nav::view-transition-old(root),html.page-nav::view-transition-new(root){animation:none}
@@ -573,7 +557,7 @@ html.doc-zoom::view-transition-old(root),html.doc-zoom::view-transition-new(root
 /* What follows an "#h(1fr)" in a Typst article, such as the square that ends a proof: at the right of the last line. */
 .article-body p:has(>.push-right){display:flow-root}
 .article-body .push-right{float:right;padding-left:1em}
-/* Typst drawings: centered, and their black ink follows the theme. */
+/* Typst drawings: centered, and their black ink is shown in the text color. */
 .article-body figure{margin:22px 0;text-align:center}
 .article-body figure svg{max-width:100%;height:auto!important;margin:0 auto 10px}
 .article-body figure svg [stroke="#000000"]{stroke:currentColor}
@@ -594,11 +578,8 @@ html.doc-zoom::view-transition-old(root),html.doc-zoom::view-transition-new(root
    lightly tinted glass card with a bright rim. The script tones the globe down so text over it stays readable.
    The script also frosts the globe behind the card; a backdrop-filter this large over a moving globe is slow. */
 :root{--glass-fill:rgba(10,14,22,.44);--glass-fill-2:rgba(10,14,22,.34);--glass-edge:rgba(255,255,255,.16);--glass-rim:rgba(255,255,255,.55);--glass-shadow:rgba(0,0,0,.65)}
-:root[data-theme="light"]{--glass-fill:rgba(255,255,255,.52);--glass-fill-2:rgba(255,255,255,.44);--glass-edge:rgba(255,255,255,.85);--glass-rim:rgba(255,255,255,1);--glass-shadow:rgba(40,60,120,.22)}
-:root[data-theme="light"] body{background:linear-gradient(#dbe9ff,#f6f9ff) fixed}
 .globe{position:fixed;left:0;top:0;width:100%;height:100%;height:100lvh;z-index:-1;pointer-events:none;opacity:0;transition:opacity .45s}
 .globe.ready{opacity:1;transition-duration:1.2s}
-:root[data-theme="light"] .sidebar{--faint:#4a4a4a}
 main.card{position:relative;border-radius:20px;border-color:var(--glass-edge);
   background:linear-gradient(140deg,var(--glass-fill),var(--glass-fill-2) 45%,var(--glass-fill));
   box-shadow:inset 0 1px 0 var(--glass-edge),inset 0 -1px 0 rgba(255,255,255,.05),0 30px 70px -28px var(--glass-shadow)}
@@ -611,9 +592,6 @@ main.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pad
 :root{--tile-edge:rgba(255,255,255,.14);--tile-bg:linear-gradient(140deg,rgba(255,255,255,.065),rgba(255,255,255,.015));
   --tile-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 14px 32px -20px rgba(0,0,0,.8);
   --seg-bg:rgba(255,255,255,.11);--seg-shadow:0 2px 10px -3px rgba(0,0,0,.6);--chip-bg:rgba(255,255,255,.035);--pane-hover:rgba(255,255,255,.07)}
-:root[data-theme="light"]{--tile-edge:rgba(255,255,255,.95);--tile-bg:linear-gradient(140deg,rgba(255,255,255,.72),rgba(255,255,255,.38));
-  --tile-shadow:inset 0 1px 0 #fff,0 12px 28px -18px rgba(40,60,120,.35);
-  --seg-bg:rgba(255,255,255,.95);--seg-shadow:0 2px 8px -2px rgba(40,60,120,.3);--chip-bg:rgba(255,255,255,.55);--pane-hover:rgba(255,255,255,.6)}
 /* MathML layout rules from Typst's HTML export. */
 mtable.right-align mtd,mtable mtd.right-align,mtable.left-align mtd.right-align,mtable.aligned mtd:nth-child(odd){justify-items: end;text-align: right;}
 mtable.cases mtd,mtable.left-align mtd,mtable mtd.left-align,mtable.aligned mtd:nth-child(even),math:is(:not([display])) > mtable.multiline-equation mtd{justify-items: start;text-align: left;}
@@ -632,10 +610,8 @@ munder[accentunder="true" i] > :not(:first-child),mover[accent="true" i] > :not(
 /* Probability Bounds: a tech tree that grows down the page (script in index.html). It is drawn at a fixed size in
    .btree-world and scaled to the card. Entries are small glass panes showing a formula; the panel docks at the bottom. */
 :root{--b-anc:#5aa2ff;--b-desc:#c58bff;--b-edge:#8f949e;--b-start:linear-gradient(160deg,#3a7bf0,#1f55c4);--b-node:rgba(18,20,26,.55);--b-dock:rgba(16,18,24,.97)}
-:root[data-theme="light"]{--b-anc:#1d63d8;--b-desc:#8a3fd6;--b-edge:#8a92a3;--b-node:rgba(255,255,255,.6);--b-dock:rgba(255,255,255,.97)}
 /* How advanced an entry is. Each .lvN element gets its color as --lv. */
 .lv1{--lv:#35d07f}.lv2{--lv:#ffd23f}.lv3{--lv:#ff5a5f}
-:root[data-theme="light"] .lv1{--lv:#1c9a54}:root[data-theme="light"] .lv2{--lv:#dba400}:root[data-theme="light"] .lv3{--lv:#d92f3a}
 .card .bounds-intro{font-size:17px;color:var(--muted)}
 .bounds-intro strong{color:var(--fg)}
 .bounds{margin:8px 0 18px}
@@ -652,7 +628,6 @@ munder[accentunder="true" i] > :not(:first-child),mover[accent="true" i] > :not(
 .card .bfind ul[hidden]{display:none}
 .card .bfind ul{position:absolute;top:calc(100% + 7px);right:0;width:100%;max-height:222px;margin:0;padding:5px;overflow-y:auto;scrollbar-width:thin;list-style:none;border:1px solid var(--tile-edge);border-radius:13px;
   background:#14161c;box-shadow:var(--tile-shadow),0 18px 40px -12px rgba(0,0,0,.55);animation:term-in .2s ease-out}
-:root[data-theme="light"] .card .bfind ul{background:#fff}
 .card .bfind li{display:flex;align-items:baseline;gap:9px;margin:0;padding:5px 9px;border-radius:8px;font-size:14px;line-height:1.35;color:var(--muted);cursor:pointer}
 .bfind li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--lv)}
 .bfind li[aria-selected="true"]{background:color-mix(in srgb,var(--fg) 10%,transparent);color:var(--fg)}
@@ -668,7 +643,7 @@ munder[accentunder="true" i] > :not(:first-child),mover[accent="true" i] > :not(
 .bounds-legend .lg-article{width:9px;height:11px;border-radius:0;background:var(--fg);clip-path:polygon(0 0,60% 0,100% 32%,100% 100%,0 100%)}
 .bounds-legend .lg-levels i{width:10px;height:10px;margin-left:5px;border:2.5px solid var(--lv);border-radius:50%}
 
-/* This page's card is wider than the others': it takes some of the free space on the right (up to the theme button) on big
+/* This page's card is wider than the others': it takes some of the free space on the right (up to the Earth/Moon button) on big
    windows, and some of the page margins on small ones, so the tree fits without scrolling sideways. */
 @media(min-width:769px){main.card:has(>#page-bounds:not([hidden])){margin-right:calc(-1*clamp(0px,50vw - 700px,140px))}}
 @media(min-width:769px) and (max-width:1250px){main.card:has(>#page-bounds:not([hidden])){margin:0 -16px 0 -16px}}

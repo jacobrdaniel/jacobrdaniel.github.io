@@ -6,18 +6,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jacob Reese Daniel</title>
 <script>
-var HLJS="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/styles/";
-var theme=localStorage.getItem("theme")||"dark";
-document.documentElement.dataset.theme=theme;
 document.documentElement.dataset.world=localStorage.getItem("world")==="moon"?"moon":"earth";  // the globe in the background
-// Both code-highlighting themes load up front; the inactive one is switched off with media="not all" so toggling never waits on a download.
-document.write('<link rel="stylesheet" id="hljs-dark" href="'+HLJS+'github-dark.min.css" media="'+(theme==="light"?"not all":"all")+'">');
-document.write('<link rel="stylesheet" id="hljs-light" href="'+HLJS+'github.min.css" media="'+(theme==="light"?"all":"not all")+'">');
 </script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/styles/github-dark.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=63">
+<link rel="stylesheet" href="style.css?v=64">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -29,43 +24,21 @@ document.getElementById("typst").addEventListener("load", async () => {
   // Tinos is a free font that is metrically identical to Times New Roman.
   const FONT = "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/tinos/Tinos-";
   $typst.use(TypstSnippet.preloadFonts(["Regular","Bold","Italic","BoldItalic"].map(s => FONT + s + ".ttf")));
-  // Prepended to every block so Typst output matches the current theme.
-  const preamble = () => '#set page(width: 600pt, height: auto, margin: 0pt, fill: none)\n#set text(font: "Times New Roman", fill: rgb("' + (document.documentElement.dataset.theme === "light" ? "#111111" : "#f2f2f2") + '"), size: 28pt)\n';
+  // Prepended to every block so Typst output matches the page.
+  const preamble = '#set page(width: 600pt, height: auto, margin: 0pt, fill: none)\n#set text(font: "Times New Roman", fill: rgb("#f2f2f2"), size: 28pt)\n';
   const blocks = [...document.querySelectorAll('script[type="text/typst"]')].map(el => {
     const out = document.createElement("div");
     out.className = "typst";
     el.after(out);
     return {el, out};
   });
-  window.renderTypst = async () => {
-    for (const {el, out} of blocks) {
-      try {
-        out.innerHTML = await $typst.svg({mainContent: preamble() + el.textContent});
-      } catch (e) {
-        out.textContent = "Typst error: " + (e.message || JSON.stringify(e));
-      }
+  for (const {el, out} of blocks) {
+    try {
+      out.innerHTML = await $typst.svg({mainContent: preamble + el.textContent});
+    } catch (e) {
+      out.textContent = "Typst error: " + (e.message || JSON.stringify(e));
     }
-  };
-  window.renderTypst();
-});
-</script>
-<script>
-addEventListener("DOMContentLoaded",()=>{
-  const btn=document.getElementById("theme-toggle");
-  const apply=()=>{
-    const t=document.documentElement.dataset.theme==="light"?"dark":"light";
-    document.documentElement.dataset.theme=t;
-    localStorage.setItem("theme",t);
-    document.getElementById("hljs-dark").media=t==="light"?"not all":"all";
-    document.getElementById("hljs-light").media=t==="light"?"all":"not all";
-    const typst=window.renderTypst?window.renderTypst():null;
-    // Wait for re-rendered Typst output (capped) so the fade ends on the finished page.
-    return Promise.race([typst,new Promise(r=>setTimeout(r,300))]);
-  };
-  btn.addEventListener("click",()=>{
-    if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.startViewTransition(apply);
-    else apply();
-  });
+  }
 });
 </script>
 <script>
@@ -574,7 +547,7 @@ addEventListener("DOMContentLoaded",async()=>{
   const VERT=`#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
   const FRAG=`precision highp float;
-uniform vec4 card;uniform vec2 center;uniform float R,px,lon0,tilt,time,light,strength;
+uniform vec4 card;uniform vec2 center;uniform float R,px,lon0,tilt,time,strength;
 #ifdef MOON
 uniform sampler2D soil,east,north,home;uniform vec3 homeAt;  // color, slopes, the Earth; where the Earth is and its size, in globe radii
 const float RELIEF=2.2;
@@ -798,8 +771,8 @@ void main(){
   vec2 outward=e.x>0.&&e.y>0.?normalize(e)*sign(c0):e.x>e.y?vec2(sign(c0.x),0.):vec2(0.,sign(c0.y));
   vec2 p=(gl_FragCoord.xy+outward*bend*26.*px-center)/R;
   float r=length(p);
-  // Sunlight comes from the right, so the sidebar is over the night side; in the light theme it is day all over.
-  vec3 L=normalize(mix(vec3(.85,.3,.45),vec3(0.,.35,.9),light));
+  // Sunlight comes from the right, so the sidebar is over the night side.
+  vec3 L=normalize(vec3(.85,.3,.45));
   // Spacecraft, averaged over a small disc: under a pixel wide for smooth edges, wider behind the glass to frost it.
   vec4 craft=vec4(0.);
   vec2 off=(p-sat.xy)/satSize;
@@ -809,7 +782,7 @@ void main(){
       float a=float(i)*2.39996;
       craft+=spacecraft(off+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/16.)*mix(.6,1.6,glass)*px/(R*satSize),L)/16.;
     }
-    craft*=mix(1.,.75,glass)*mix(1.,.8,light);  // fainter behind the text
+    craft*=mix(1.,.75,glass);  // fainter behind the text
 #ifdef MOON
     float blink=pow(max(0.,sin(time*2.1)),24.),far=length(off-(body*vec3(-.2,.37,0.)).xy);  // on its back
     craft+=vec4(1.,.86,.6,1.)*blink*(exp(-far*far*200.)+.3*exp(-far*far*16.))*(1.-craft.a*.3);
@@ -831,7 +804,7 @@ void main(){
     vec3 e=textureLod(home,vec2((atan(h.x,h.z)+time*.05)/(2.*PI)-.05,.5-asin(clamp(h.y,-1.,1.))/PI),max(0.,log2(82./(R*homeAt.z)))+glass).rgb;
     e=(pow(e,vec3(.72))*1.3+vec3(.2,.45,.9)*pow(1.-gn.z,2.5))*smoothstep(-.12,.5,day)+vec3(.006,.01,.02);
     float glow=exp(-max(gr-1.,0.)*9.)*(1.-disc)*.55*smoothstep(-.7,.6,dot(g/max(gr,.01),normalize(L.xy)))*(1.-smoothstep(1.3,1.6,gr));
-    sky=vec4(min(e,1.)*disc+vec3(.3,.6,1.)*glow,disc+glow)*mix(1.,.8,glass)*mix(1.,.7,light);
+    sky=vec4(min(e,1.)*disc+vec3(.3,.6,1.)*glow,disc+glow)*mix(1.,.8,glass);
   }
   float aa=max(px,frost*.8)/R,edge=1.-smoothstep(1.-aa,1.+aa,r);
   if(edge<=0.){color=craft+sky*(1.-craft.a);return;}
@@ -852,21 +825,21 @@ void main(){
   vec2 slope=(vec2(map(east,uv,frost).r,map(north,uv,frost).r)*2.-1.)*.6*RELIEF;
   vec3 b=normalize(q-slope.x*toEast-slope.y*toNorth);
   b=vec3(b.x,b.y*c-b.z*s,b.z*c+b.y*s);
-  float sun=max(0.,dot(b,L))*smoothstep(-.12,.12,dot(n,L)),lit=mix(pow(sun,.8),.08+1.05*sun*sun,light);
-  vec3 col=ground*(mix(2.2,1.15,light)*lit+vec3(.03,.042,.065));
+  float sun=max(0.,dot(b,L))*smoothstep(-.12,.12,dot(n,L)),lit=pow(sun,.8);
+  vec3 col=ground*(2.2*lit+vec3(.03,.042,.065));
 #else
   vec3 ground=map(day,uv,frost);
   float cloud=map(clouds,uv+vec2(time*.00012,0.),frost).r,city=map(night,uv,frost).r;
-  float sun=dot(n,L),lit=mix(smoothstep(-.15,.45,sun),smoothstep(-1.2,.4,sun),light);
-  vec3 col=mix(pow(ground,vec3(.8))*1.25,vec3(1.),cloud*.75)*(lit*(.35+.75*max(sun,light*.55)));
+  float sun=dot(n,L),lit=smoothstep(-.15,.45,sun);
+  vec3 col=mix(pow(ground,vec3(.8))*1.25,vec3(1.),cloud*.75)*(lit*(.35+.75*max(sun,0.)));
   col+=vec3(1.,.78,.45)*city*(1.-lit)*(1.-cloud*.7);
   float rim=pow(1.-n.z,3.);
   col+=vec3(.25,.55,1.)*rim*(.12+.75*lit);
   col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,1.+.35*glass);  // richer color through the glass
   col=max(col,0.);
 #endif
-  // Tone the globe down (dark theme) or fade it out (light theme) so text over it stays readable; the ping keeps its full color.
-  col=mix(col/(1.+.45*col)*strength,mix(vec3(.95,.97,1.),pow(clamp(col,0.,1.),vec3(.6)),strength),light);
+  // Tone the globe down so text over it stays readable; the ping keeps its full color.
+  col=col/(1.+.45*col)*strength;
 #ifndef MOON
   // Ping: a dot with two rings spreading over the surface, sized in CSS pixels. It goes around the back with the globe.
   float clat=spot.x,dlon=spot.y-lon0;
@@ -886,8 +859,8 @@ void main(){
   color=craft+(vec4(col,1.)*edge+sky*(1.-edge))*(1.-craft.a);
 #else
   // Atmosphere outside the edge, brighter toward the sun.
-  float halo=exp(-max(r-1.,0.)*22.)*(1.-edge)*mix(.25+.5*max(0.,dot(normalize(p+1e-5),normalize(L.xy))),.45,light)*(1.-smoothstep(1.12,1.2,r));
-  halo*=mix(.4+strength*.6,strength,light);
+  float halo=exp(-max(r-1.,0.)*22.)*(1.-edge)*(.25+.5*max(0.,dot(normalize(p+1e-5),normalize(L.xy))))*(1.-smoothstep(1.12,1.2,r));
+  halo*=.4+strength*.6;
   color=craft+vec4(col*edge+vec3(.3,.6,1.)*halo,edge+halo)*(1.-craft.a);
 #endif
 }`;
@@ -915,7 +888,7 @@ void main(){
     gl.linkProgram(prog);
     if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error("the shader for "+name+" doesn't work here");
     const world={start,prog,tex:[]},u=n=>gl.getUniformLocation(prog,n),names=Object.keys(maps);
-    world.loc=Object.fromEntries(["card","center","R","px","lon0","time","light","strength","sat","satSize","homeAt"].map(n=>[n,u(n)]));
+    world.loc=Object.fromEntries(["card","center","R","px","lon0","time","strength","sat","satSize","homeAt"].map(n=>[n,u(n)]));
     gl.useProgram(prog);
     gl.uniform1f(u("tilt"),TILT*rad);
     if(spot)gl.uniform2f(u("spot"),spot[0]*rad,spot[1]*rad);
@@ -950,9 +923,8 @@ void main(){
     if(moon)gl.uniform3f(loc.homeAt,W*.36/R,(R+top-H*.13)/R,Math.min(36,Math.max(20,W*.025))/R);  // in the sky at the upper right
     gl.uniform1f(loc.time,still.matches?1.2:t);
     gl.uniform1f(loc.lon0,((start-(still.matches?0:t*360/TURN))%360)*rad);  // west to east
-    const light=root.dataset.theme==="light";
     fly(still.matches?(wide?38:27):t+6,loc);  // already on its way in when the page opens; when still, in open sky
-    gl.uniform1f(loc.light,light?1:0);gl.uniform1f(loc.strength,light?.3:(wide?.62:.45));
+    gl.uniform1f(loc.strength,wide?.62:.45);
     const b=card.getBoundingClientRect();
     gl.uniform4f(loc.card,b.left*K,(H-b.bottom)*K,b.width*K,b.height*K);
     gl.drawArrays(gl.TRIANGLES,0,3);
@@ -989,7 +961,6 @@ void main(){
   place();
   addEventListener("resize",place);
   addEventListener("scroll",draw,{passive:true});new ResizeObserver(draw).observe(card);  // keep the glass on the card
-  new MutationObserver(draw).observe(root,{attributes:true,attributeFilter:["data-theme"]});
   show(root.dataset.world);
   // About 30 frames a second is plenty at this speed, and easier on batteries.
   const frame=now=>{
@@ -1461,8 +1432,8 @@ addEventListener("DOMContentLoaded",()=>{
     [[1,0,0],[[1,-1,-1],[1,1,-1],[1,1,1],[1,-1,1]]],[[-1,0,0],[[-1,-1,-1],[-1,1,-1],[-1,1,1],[-1,-1,1]]],
     [[0,0,1],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]],[[0,0,-1],[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1]]]];
   const PINS=["VIN","GND","SCL","SDA","INT1","INT2"];
-  let W=0,H=0,dpr=1,s=1,cx=0,cy=0,faint="#aaa",light=false;
-  const colors=()=>{faint=getComputedStyle(document.documentElement).getPropertyValue("--faint").trim();light=document.documentElement.dataset.theme==="light";};
+  let W=0,H=0,dpr=1,s=1,cx=0,cy=0;
+  const faint=getComputedStyle(document.documentElement).getPropertyValue("--faint").trim();
   const scr=v=>[cx+v[0]*s,cy-v[1]*s];
   const corner=(b,k)=>b.c.map((c,i)=>c+k[i]*b.h[i]);
   const poly=pts=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();};
@@ -1534,7 +1505,7 @@ addEventListener("DOMContentLoaded",()=>{
     ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
     // Shadow: the board's outline dropped straight down onto a floor below it.
     const shadow=[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]].map(k=>{const w=app(R,corner(BOARD,k));return scr(app(VIEW,[w[0],-72,w[2]]));});
-    ctx.save();ctx.filter=`blur(${Math.round(9*s)}px)`;poly(shadow);ctx.fillStyle=light?"rgba(40,50,110,.2)":"rgba(0,0,0,.5)";ctx.fill();ctx.restore();
+    ctx.save();ctx.filter=`blur(${Math.round(9*s)}px)`;poly(shadow);ctx.fillStyle="rgba(0,0,0,.5)";ctx.fill();ctx.restore();
     // From above the board, the axes (which start on the chip) are in front of it and gravity is behind; from below, the reverse.
     const above=app(M,[0,1,0])[2]>0,o=scr(app(M,ORIGIN));
     const gravity=()=>{const w=app(R,ORIGIN);arrow(o,scr(app(VIEW,[w[0],w[1]-62,w[2]])),faint,"g",true);};
@@ -1554,9 +1525,7 @@ addEventListener("DOMContentLoaded",()=>{
     s=Math.min(W/220,H/240);cx=W/2;cy=H*.46;
     if(!running)draw(T);
   };
-  colors();
   new ResizeObserver(size).observe(box);
-  new MutationObserver(()=>{colors();if(!running)draw(T);}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
   new IntersectionObserver(([e])=>{
     visible=e.isIntersecting&&!still;
     if(visible&&!running){running=true;requestAnimationFrame(tick);}
@@ -1656,10 +1625,6 @@ addEventListener("DOMContentLoaded",()=>{
 <button id="world-toggle" type="button" aria-label="Switch to the Moon" title="Switch to the Moon" hidden>
   <svg class="to-earth" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 2.7 4.6 5.7 4.6 9s-1.4 6.3-4.6 9c-3.2-2.7-4.6-5.7-4.6-9s1.4-6.3 4.6-9z"/></svg>
   <svg class="to-moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9.3" r="2.3"/><circle cx="15.3" cy="13" r="1.7"/><circle cx="10" cy="16.2" r="1.3"/></svg>
-</button>
-<button id="theme-toggle" type="button" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
-  <svg class="sun" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
-  <svg class="moon" viewBox="0 0 24 24" width="24" height="24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg>
 </button>
 
 <div class="layout">
