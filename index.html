@@ -16,7 +16,7 @@ document.write('<link rel="stylesheet" id="hljs-light" href="'+HLJS+'github.min.
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" href="style.css?v=60">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -551,103 +551,148 @@ addEventListener("DOMContentLoaded",()=>{
 });
 </script>
 <script>
-// Christmas wreath: an evergreen wreath frames the portrait from December 1 to January 6, with a string of lights woven
-// through it (each bulb flickering on its own timing), clusters of berries and a red bow at the bottom.
-// The SVG uses the photo's box as 0..100, so the photo's edge is radius 50; the wreath ring is centered on radius R.
-// The greenery comes from a seeded random generator, so it looks the same on every visit.
-addEventListener("DOMContentLoaded",()=>{
-  const now=new Date(),m=now.getMonth();
-  if(!(m===11||(m===0&&now.getDate()<=6)))return;
-  const wrap=document.querySelector(".portrait-wrap");
-  if(!wrap)return;
-  const NS="http://www.w3.org/2000/svg";
-  const make=(tag,attrs,parent)=>{const el=document.createElementNS(NS,tag);for(const k in attrs)el.setAttribute(k,attrs[k]);parent.append(el);return el;};
-  let seed=1225;
-  const rnd=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
-  const rr=(a,b)=>a+rnd()*(b-a);
-  const f=v=>v.toFixed(2);
-  const R=52.5,BOW=Math.PI/2;
-  const at=(a,r)=>[50+r*Math.cos(a),50+r*Math.sin(a)];
-  wrap.classList.add("wreathed");
-  const svg=make("svg",{class:"wreath",viewBox:"0 0 100 100","aria-hidden":"true"},wrap);
-  const COLORS=["#ff4747","#33d17a","#ffc928","#4aa3ff"];
-  const defs=make("defs",{},svg);
-  COLORS.forEach((c,i)=>{
-    const g=make("radialGradient",{id:"light-glow-"+i},defs);
-    make("stop",{offset:"0","stop-color":c,"stop-opacity":".75"},g);
-    make("stop",{offset:"1","stop-color":c,"stop-opacity":"0"},g);
-  });
-  // Greenery: sprigs laid clockwise around the ring, as on a real wreath frame. Each sprig is a run of needle pairs
-  // angled toward its tip; all needles of one shade go into a single path. Three layers, dark at the back.
-  const LAYERS=[[["#0c2d1b","#123c24"],140],[["#1a5733","#21653c"],125],[["#2c7a46","#3a8d53"],70]];
-  const sprigs=(shades,count)=>{
-    const d=shades.map(()=>"");
-    for(let k=0;k<count;k++){
-      const a=(k+rnd())/count*2*Math.PI,off=rr(-5,5),r0=R+off;
-      let [x,y]=at(a,r0);
-      // Tangent (clockwise), tilted toward the edge the sprig sits on so the rim looks ragged.
-      let dir=a+Math.PI/2+Math.sign(off)*rr(0,.45)+rr(-.15,.15);
-      const L=rr(6,9.5),bend=rr(-.05,.05);
-      for(let t=0;t<L;t+=.42){
-        const len=2.8-1.2*t/L;
-        for(const s of[-1,1]){
-          const na=dir+s*rr(.6,.95),i=Math.floor(rnd()*shades.length);
-          d[i]+=`M${f(x)} ${f(y)}l${f(len*Math.cos(na))} ${f(len*Math.sin(na))}`;
-        }
-        x+=.42*Math.cos(dir);y+=.42*Math.sin(dir);dir+=bend;
-      }
-    }
-    shades.forEach((c,i)=>make("path",{class:"needles",d:d[i],stroke:c},svg));
+// Background: the Earth turning in space, with a green ping on Clemson, SC. One WebGL shader ray-casts the globe onto a
+// fixed canvas (.earth in style.css) behind the page: the day map with drifting clouds, city lights on the night side, a
+// thin atmosphere. It is seen from close by: the globe is wider than the screen and its horizon curves across the top.
+// Visitors who prefer reduced motion get a still globe with Clemson in front; without WebGL 2 the page has a plain background.
+// Maps in earth/: NASA's Blue Marble (October), its cloud layer and Black Marble, all public domain. They hold only latitudes
+// 90 to -22.5, since the rest never comes into view. The small day map shows first; big screens then swap in the sharp one.
+addEventListener("DOMContentLoaded",async()=>{
+  const CLEMSON=[34.6834,-82.8374],TURN=120,TILT=0;  // latitude and longitude; seconds per turn; degrees north the view looks from
+  const canvas=document.querySelector(".earth"),card=document.querySelector("main.card"),root=document.documentElement;
+  const gl=canvas.getContext("webgl2",{premultipliedAlpha:true,antialias:false,powerPreference:"low-power"});
+  if(!gl)return;
+  const VERT=`#version 300 es
+in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
+  const FRAG=`#version 300 es
+precision highp float;
+uniform vec4 card;uniform vec2 center;uniform float R,px,lon0,tilt,time,light,strength;uniform vec3 clemson;
+uniform sampler2D day,night,clouds;
+out vec4 color;
+const float PI=3.14159265,FROST=9.;
+// Longitude jumps from one edge of the map to the other; taking the smaller of two derivatives hides the seam.
+// frost blurs the map by about that many pixels: five samples, each from a coarser level of the map.
+vec3 map(sampler2D t,vec2 uv,float frost){
+  vec2 w=vec2(fract(uv.x+.5),uv.y),dx=dFdx(uv),dy=dFdy(uv),ex=dFdx(w),ey=dFdy(w);
+  if(abs(ex.x)<abs(dx.x))dx=ex;
+  if(abs(ey.x)<abs(dy.x))dy=ey;
+  if(frost<1.)return textureGrad(t,uv,dx,dy).rgb;
+  vec2 a=dx*frost,b=dy*frost,m=(a+b)*.45,n=(a-b)*.45;
+  a*=.8;b*=.8;
+  return (textureGrad(t,uv,a,b).rgb+textureGrad(t,uv+m,a,b).rgb+textureGrad(t,uv-m,a,b).rgb+textureGrad(t,uv+n,a,b).rgb+textureGrad(t,uv-n,a,b).rgb)/5.;
+}
+void main(){
+  // The card is a pane of liquid glass: what is behind it is frosted, and bent outward along the pane's edge.
+  vec2 half_=card.zw*.5,c0=gl_FragCoord.xy-card.xy-half_,e=abs(c0)-half_+20.*px;
+  float inside=20.*px-length(max(e,0.))-min(max(e.x,e.y),0.);  // distance in from the rounded edge
+  float glass=smoothstep(-.5,.5,inside),bend=pow(1.-clamp(inside/(22.*px),0.,1.),2.)*glass,frost=glass*FROST*px;
+  vec2 outward=e.x>0.&&e.y>0.?normalize(e)*sign(c0):e.x>e.y?vec2(sign(c0.x),0.):vec2(0.,sign(c0.y));
+  vec2 p=(gl_FragCoord.xy+outward*bend*26.*px-center)/R;
+  float r=length(p);
+  if(r>1.2){color=vec4(0.);return;}
+  float aa=max(px,frost*.8)/R,edge=1.-smoothstep(1.-aa,1.+aa,r);
+  // Sunlight comes from the right, so the sidebar is over the night side; in the light theme it is day all over.
+  vec3 L=normalize(mix(vec3(.85,.3,.45),vec3(0.,.35,.9),light));
+  // Sphere normal, first as seen, then turned to Earth's axes (y through the north pole, z through longitude lon0).
+  vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
+  float s=sin(tilt),c=cos(tilt);
+  vec3 q=vec3(n.x,n.y*c+n.z*s,n.z*c-n.y*s);
+  float lon=atan(q.x,q.z)+lon0,lat=asin(clamp(q.y,-1.,1.));
+  vec2 uv=vec2(lon/(2.*PI)+.5,(.5-lat/PI)/.625);
+  vec3 ground=map(day,uv,frost);
+  float cloud=map(clouds,uv+vec2(time*.00012,0.),frost).r,city=map(night,uv,frost).r;
+  float sun=dot(n,L),lit=mix(smoothstep(-.15,.45,sun),smoothstep(-1.2,.4,sun),light);
+  vec3 col=mix(pow(ground,vec3(.8))*1.25,vec3(1.),cloud*.75)*(lit*(.35+.75*max(sun,light*.55)));
+  col+=vec3(1.,.78,.45)*city*(1.-lit)*(1.-cloud*.7);
+  float rim=pow(1.-n.z,3.);
+  col+=vec3(.25,.55,1.)*rim*(.12+.75*lit);
+  col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,1.+.35*glass);  // richer color through the glass
+  col=max(col,0.);
+  // Tone the globe down (dark theme) or fade it out (light theme) so text over it stays readable; the ping keeps its full color.
+  col=mix(col/(1.+.45*col)*strength,mix(vec3(.95,.97,1.),pow(clamp(col,0.,1.),vec3(.6)),strength),light);
+  // Ping: a dot with two rings spreading over the surface, sized in CSS pixels. It goes around the back with the globe.
+  float clat=clemson.x,dlon=clemson.y-lon0;
+  vec3 k=vec3(cos(clat)*sin(dlon),sin(clat),cos(clat)*cos(dlon));
+  float d=acos(clamp(dot(q,k),-1.,1.))*R/px,front=smoothstep(.0,.2,k.y*s+k.z*c);
+  float ping=0.;
+  for(int i=0;i<2;i++){
+    float f=fract(time/2.8+float(i)*.5),rad=5.+30.*(1.-(1.-f)*(1.-f));
+    ping=max(ping,(1.-f)*(.9*(1.-smoothstep(.6,1.9,abs(d-rad)))+.22*step(d,rad)));
+  }
+  vec3 green=vec3(.19,.9,.4);
+  col=mix(col,green,clamp(ping*front,0.,1.));
+  col=mix(col,vec3(1.),front*(1.-smoothstep(5.2,6.4,d)));
+  col=mix(col,green,front*(1.-smoothstep(3.6,4.8,d)));
+  // Atmosphere outside the edge, brighter toward the sun.
+  float halo=exp(-max(r-1.,0.)*22.)*(1.-edge)*mix(.25+.5*max(0.,dot(normalize(p+1e-5),normalize(L.xy))),.45,light)*(1.-smoothstep(1.12,1.2,r));
+  halo*=mix(.4+strength*.6,strength,light);
+  color=vec4(col*edge+vec3(.3,.6,1.)*halo,edge+halo);
+}`;
+  const prog=gl.createProgram();
+  for(const [type,src] of[[gl.VERTEX_SHADER,VERT],[gl.FRAGMENT_SHADER,FRAG]]){
+    const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);gl.attachShader(prog,sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))console.error("Earth shader:",gl.getShaderInfoLog(sh));
+  }
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return;
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(gl.getAttribLocation(prog,"p"));
+  gl.vertexAttribPointer(gl.getAttribLocation(prog,"p"),2,gl.FLOAT,false,0,0);
+  const u=n=>gl.getUniformLocation(prog,n),rad=Math.PI/180;
+  const loc=Object.fromEntries(["card","center","R","px","lon0","time","light","strength"].map(n=>[n,u(n)]));
+  gl.uniform1f(u("tilt"),TILT*rad);
+  gl.uniform3f(u("clemson"),CLEMSON[0]*rad,CLEMSON[1]*rad,0);
+  const texture=async(name,file,unit)=>{
+    const img=new Image();img.src="earth/"+file+".webp";await img.decode();
+    gl.activeTexture(gl.TEXTURE0+unit);
+    gl.deleteTexture(gl.getParameter(gl.TEXTURE_BINDING_2D));gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.uniform1i(u(name),unit);
   };
-  make("circle",{class:"base",cx:50,cy:50,r:R},svg);
-  sprigs(...LAYERS[0]);
-  // Lights: bulbs alternate between the inner and outer part of the ring and point outward, leaving room for the bow.
-  const N=16,GAP=.42,bulbs=[];
-  for(let i=0;i<N;i++){
-    const a=BOW+GAP+(i+.5)/N*(2*Math.PI-2*GAP);
-    bulbs.push({a,r:R+(i%2?2.8:-1.6),tilt:rr(-.45,.45),c:i%COLORS.length});
-  }
-  // Wire: runs from socket to socket, sagging a little; the middle and front greenery partly hide it.
-  let d="";
-  bulbs.forEach((b,i)=>{
-    const [x,y]=at(b.a,b.r);
-    if(!i){d=`M${f(x)},${f(y)}`;return;}
-    const p=bulbs[i-1],[cx,cy]=at((p.a+b.a)/2,(p.r+b.r)/2+(i%2?1.5:-1.5));
-    d+=`Q${f(cx)},${f(cy)} ${f(x)},${f(y)}`;
-  });
-  make("path",{class:"wire",d},svg);
-  sprigs(...LAYERS[1]);
-  // Berries: clusters of three, away from the bow.
-  for(let k=0;k<10;k++){
-    const a=BOW+.5+(k+rr(.2,.8))/10*(2*Math.PI-1),[x,y]=at(a,R+rr(-2.5,2.5)),g=make("g",{class:"berries"},svg);
-    for(let j=0;j<3;j++){
-      const ba=j*2.09+rr(0,6.28),bx=x+1.1*Math.cos(ba),by=y+1.1*Math.sin(ba);
-      make("circle",{class:"berry",cx:f(bx),cy:f(by),r:1.05},g);
-      make("circle",{class:"berry-shine",cx:f(bx-.35),cy:f(by-.35),r:.3},g);
-    }
-  }
-  sprigs(...LAYERS[2]);
-  for(const b of bulbs){
-    const [x,y]=at(b.a,b.r);
-    // Local frame: +y points away from the photo.
-    const g=make("g",{class:"bulb",transform:`translate(${f(x)},${f(y)}) rotate(${f((b.a+b.tilt)*180/Math.PI-90)})`,
-      style:`--d:${(2.2+Math.random()*3).toFixed(2)}s;--dl:-${(Math.random()*5).toFixed(2)}s`},svg);
-    make("circle",{class:"glow",cx:0,cy:3.4,r:5,fill:`url(#light-glow-${b.c})`},g);
-    make("rect",{class:"socket",x:-.85,y:-.2,width:1.7,height:1.6,rx:.3},g);
-    make("ellipse",{class:"glass",cx:0,cy:3.3,rx:1.35,ry:2,fill:COLORS[b.c]},g);
-    make("ellipse",{class:"shine",cx:-.42,cy:2.75,rx:.33,ry:.65},g);
-  }
-  // Bow, tied at the bottom of the wreath.
-  const [bx,by]=at(BOW,R);
-  const bow=make("g",{class:"bow",transform:`translate(${bx},${f(by-1)}) scale(1.2)`},svg);
-  for(const s of[-1,1]){
-    const p=(...v)=>v.map((n,i)=>i%2?n:s*n).join(" ");
-    make("path",{class:"tail",d:`M${p(-.6,.6)}C${p(-1.8,4,-3.2,7,-5,10.5)}L${p(-2.6,9.7)}L${p(-1.6,12)}C${p(-.4,8,.2,4,.9,.8)}Z`},bow);
-    make("path",{class:"loop",d:`M0 0C${p(-3.5,-6.5,-11,-6.8,-10.4,-1.4)}C${p(-9.9,2.8,-4.2,2.6,0,0)}Z`},bow);
-    make("path",{class:"loop-in",d:`M0 0C${p(-2.8,-3.6,-7.4,-4.2,-7.9,-1.6)}C${p(-6.2,.4,-3.2,.8,0,0)}Z`},bow);
-    make("path",{class:"bow-shine",d:`M${p(-3,-3.4)}C${p(-5.5,-5,-8.5,-4.6,-9.4,-2.6)}`},bow);
-  }
-  make("rect",{class:"knot",x:-1.9,y:-2,width:3.8,height:3.9,rx:1.3},bow);
+  try{await Promise.all([texture("day","day-small",0),texture("night","night",1),texture("clouds","clouds",2)]);}
+  catch(e){console.error("Earth maps:",e);return;}
+  const still=matchMedia("(prefers-reduced-motion: reduce)");
+  let t=0,last=0;
+  const draw=()=>{
+    gl.uniform1f(loc.time,still.matches?1.2:t);
+    gl.uniform1f(loc.lon0,((CLEMSON[1]+12-(still.matches?0:t*360/TURN))%360)*rad);  // west to east, from just past Clemson
+    const light=root.dataset.theme==="light",wide=innerWidth>768;
+    gl.uniform1f(loc.light,light?1:0);gl.uniform1f(loc.strength,light?.3:(wide?.62:.45));
+    const b=card.getBoundingClientRect();
+    gl.uniform4f(loc.card,b.left*K,(H-b.bottom)*K,b.width*K,b.height*K);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+  };
+  let W=0,H=0,K=0;
+  // The canvas covers the screen. top is where the horizon peaks; the globe's center is below the screen or near its bottom.
+  const place=()=>{
+    const w=canvas.clientWidth,h=canvas.clientHeight,k=Math.min(devicePixelRatio||1,1.5);
+    if(w===W&&h===H&&k===K)return;
+    W=w;H=h;K=k;
+    const wide=W>768,R=wide?Math.max(W*.62,H*.8):Math.max(W*1.1,H*.55),top=H*(wide?.16:.25);
+    canvas.width=Math.round(W*k);canvas.height=Math.round(H*k);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.uniform2f(loc.center,W/2*k,(H-top-R)*k);gl.uniform1f(loc.R,R*k);gl.uniform1f(loc.px,k);
+    draw();
+  };
+  place();
+  addEventListener("resize",place);
+  addEventListener("scroll",draw,{passive:true});new ResizeObserver(draw).observe(card);  // keep the glass on the card
+  new MutationObserver(draw).observe(root,{attributes:true,attributeFilter:["data-theme"]});
+  canvas.classList.add("ready");
+  if(innerWidth>768&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=8192&&!navigator.connection?.saveData)
+    texture("day","day",0).then(draw,()=>{});  // if it fails, the small one stays
+  // About 30 frames a second is plenty at this speed, and easier on batteries.
+  const frame=now=>{
+    requestAnimationFrame(frame);
+    if(still.matches||now-last<30)return;
+    t+=Math.min((now-(last||now))/1000,.1);last=now;
+    draw();
+  };
+  requestAnimationFrame(frame);
 });
 </script>
 <script>
@@ -1301,7 +1346,7 @@ addEventListener("DOMContentLoaded",()=>{
 </head>
 <body>
 <!-- The colored light behind the liquid glass (style.css). -->
-<div class="glow-field" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<canvas class="earth" aria-hidden="true"></canvas>
 <button id="theme-toggle" type="button" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
   <svg class="sun" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
   <svg class="moon" viewBox="0 0 24 24" width="24" height="24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg>
@@ -1593,7 +1638,7 @@ addEventListener("DOMContentLoaded",()=>{
     <details class="proj-group">
       <summary>
         <span class="pg-icons"><img src="logos/c.svg" alt="" width="26" height="26"></span>
-        <span class="pg-text"><span class="pg-title">Data Structures &amp; Algorithms</span><span class="pg-meta">Hash tables · Linked lists · 2 projects in C</span></span>
+        <span class="pg-text"><span class="pg-title">Data Structures &amp; Algorithms</span><span class="pg-meta">Hash tables · Linked lists · Binary trees · Sorting · 4 projects in C</span></span>
       </summary>
       <div class="pg-body">
       <article class="project featured" data-repo="jacobrdaniel/jacobrdaniel-hash-tables">
@@ -1612,6 +1657,7 @@ addEventListener("DOMContentLoaded",()=>{
             <img src="logos/c.svg" alt="" width="28" height="28">
             <h3><a href="https://github.com/jacobrdaniel/jacobrdaniel-hash-tables">jacobrdaniel-hash-tables</a></h3>
           </div>
+          <p class="project-loc">2,778 lines of C</p>
           <p class="project-desc">A hash table library in C supporting three collision-resolution strategies, with a shell test suite and a performance analysis comparing measured probe counts across strategies and load factors. Written for ECE 2230 (Fall 2025).</p>
           <ul class="project-points">
             <li>Linear probing, double hashing and separate chaining behind one interface</li>
@@ -1638,6 +1684,7 @@ addEventListener("DOMContentLoaded",()=>{
             <img src="logos/c.svg" alt="" width="28" height="28">
             <h3><a href="https://github.com/jacobrdaniel/jacobrdaniel-linked-lists">jacobrdaniel-linked-lists</a></h3>
           </div>
+          <p class="project-loc">1,553 lines of C</p>
           <p class="project-desc">A generic doubly linked list library in C, used to build a network intrusion-detection alert manager. Alerts are kept in a list sorted by generator ID alongside a first-in, first-out queue that discards duplicate destinations. Written for ECE 2230 (Fall 2025).</p>
           <ul class="project-points">
             <li>Insert, remove and access by position, with constants for the front and back</li>
@@ -1649,6 +1696,60 @@ addEventListener("DOMContentLoaded",()=>{
           </ul>
           <div class="project-foot">
             <a class="project-link" href="https://github.com/jacobrdaniel/jacobrdaniel-linked-lists"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>View on GitHub</a>
+            <span class="project-meta" hidden></span>
+          </div>
+          <div class="lang-bar" hidden></div>
+        </div>
+      </article>
+
+      <article class="project featured" data-repo="jacobrdaniel/jacobrdaniel-binary-trees">
+        <div class="project-visual tree-visual" aria-hidden="true">
+          <svg class="treeviz" viewBox="0 0 260 250" width="260" height="250"><path class="tedge" d="M130 62L70 122M130 62L190 122M70 122L38 182M70 122L102 182M190 122L222 182"/><path class="tlit e1" pathLength="1" d="M130 62L190 122"/><path class="tlit e2" pathLength="1" d="M190 122L158 182"/><g class="tnode v1"><circle cx="130" cy="62" r="17"/><text x="130" y="67">50</text></g><g class="tnode"><circle cx="70" cy="122" r="17"/><text x="70" y="127">30</text></g><g class="tnode v2"><circle cx="190" cy="122" r="17"/><text x="190" y="127">70</text></g><g class="tnode"><circle cx="38" cy="182" r="17"/><text x="38" y="187">20</text></g><g class="tnode"><circle cx="102" cy="182" r="17"/><text x="102" y="187">40</text></g><g class="tnode"><circle cx="222" cy="182" r="17"/><text x="222" y="187">80</text></g><g class="tnode tnew"><circle cx="158" cy="182" r="17"/><text x="158" y="187">60</text></g><text class="tcall" x="130" y="24">tree_insert(60)</text><text class="tcmp c1" x="130" y="232">60 &gt; 50, go right</text><text class="tcmp c2" x="130" y="232">60 &lt; 70, go left</text></svg>
+        </div>
+        <div class="project-body">
+          <div class="project-head">
+            <img src="logos/c.svg" alt="" width="28" height="28">
+            <h3><a href="https://github.com/jacobrdaniel/jacobrdaniel-binary-trees">jacobrdaniel-binary-trees</a></h3>
+          </div>
+          <p class="project-loc">1,528 lines of C</p>
+          <p class="project-desc">A binary search tree library in C, with test drivers and a performance analysis comparing measured search costs on optimal, random and poorly built trees with the theoretical values. Written for ECE 2230 (Fall 2025).</p>
+          <ul class="project-points">
+            <li>Insert, search and remove by key, including removing nodes with two children</li>
+            <li>Comparison counting, key levels and internal path length to measure search cost</li>
+            <li>Drivers that build different tree shapes and test repeated removals from the root</li>
+          </ul>
+          <ul class="tags">
+            <li>C</li><li>Data Structures</li><li>Binary Search Trees</li><li>Recursion</li><li>Memory Management</li><li>Performance Analysis</li>
+          </ul>
+          <div class="project-foot">
+            <a class="project-link" href="https://github.com/jacobrdaniel/jacobrdaniel-binary-trees"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>View on GitHub</a>
+            <span class="project-meta" hidden></span>
+          </div>
+          <div class="lang-bar" hidden></div>
+        </div>
+      </article>
+
+      <article class="project featured" data-repo="jacobrdaniel/jacobrdaniel-sorting-algorithms">
+        <div class="project-visual sort-visual" aria-hidden="true">
+          <svg class="sortviz" viewBox="0 0 260 250" width="260" height="250"><text class="scall" x="130" y="24">MergeSort()</text><g class="sbar" style="--a:22px;--b:50px;--c:78px;--d:134px"><rect x="0" y="100" width="20" height="90" rx="3"/></g><g class="sbar" style="--a:50px;--b:22px;--c:22px;--d:50px"><rect x="0" y="154" width="20" height="36" rx="3"/></g><g class="sbar" style="--a:78px;--b:106px;--c:106px;--d:190px"><rect x="0" y="64" width="20" height="126" rx="3"/></g><g class="sbar" style="--a:106px;--b:78px;--c:50px;--d:106px"><rect x="0" y="118" width="20" height="72" rx="3"/></g><g class="sbar" style="--a:134px;--b:162px;--c:218px;--d:218px"><rect x="0" y="46" width="20" height="144" rx="3"/></g><g class="sbar" style="--a:162px;--b:134px;--c:134px;--d:22px"><rect x="0" y="172" width="20" height="18" rx="3"/></g><g class="sbar" style="--a:190px;--b:218px;--c:190px;--d:162px"><rect x="0" y="82" width="20" height="108" rx="3"/></g><g class="sbar" style="--a:218px;--b:190px;--c:162px;--d:78px"><rect x="0" y="136" width="20" height="54" rx="3"/></g><g class="srun s1"><path d="M22 198v5H70v-5M78 198v5H126v-5M134 198v5H182v-5M190 198v5H238v-5"/><text x="130" y="228">merge into 2s</text></g><g class="srun s2"><path d="M22 198v5H126v-5M134 198v5H238v-5"/><text x="130" y="228">merge into 4s</text></g><g class="srun s3"><path d="M22 198v5H238v-5"/><text x="130" y="228">sorted</text></g></svg>
+        </div>
+        <div class="project-body">
+          <div class="project-head">
+            <img src="logos/c.svg" alt="" width="28" height="28">
+            <h3><a href="https://github.com/jacobrdaniel/jacobrdaniel-sorting-algorithms">jacobrdaniel-sorting-algorithms</a></h3>
+          </div>
+          <p class="project-loc">2,332 lines of C</p>
+          <p class="project-desc">A sorting library in C that runs five sorts on a doubly linked list, with shell test scripts and a performance analysis timing each one on random, ascending and descending lists. Written for ECE 2230 (Fall 2025).</p>
+          <ul class="project-points">
+            <li>Insertion sort, recursive and iterative selection sort, and merge sort, plus quicksort through the C library’s qsort_r</li>
+            <li>A single call picks the algorithm and takes a caller-supplied comparison function</li>
+            <li>Merge sort relinks the list’s nodes in place instead of copying the data</li>
+          </ul>
+          <ul class="tags">
+            <li>C</li><li>Algorithms</li><li>Sorting</li><li>Linked Lists</li><li>Recursion</li><li>Shell Scripting</li><li>Performance Analysis</li>
+          </ul>
+          <div class="project-foot">
+            <a class="project-link" href="https://github.com/jacobrdaniel/jacobrdaniel-sorting-algorithms"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>View on GitHub</a>
             <span class="project-meta" hidden></span>
           </div>
           <div class="lang-bar" hidden></div>

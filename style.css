@@ -210,6 +210,7 @@ a:hover{color:var(--accent)}
 .project-link:hover{border-color:var(--faint);color:var(--fg)}
 .project-link svg path{fill:currentColor}
 .project-meta{font-size:14px;color:var(--faint)}
+.card .project-loc{margin:-8px 0 0;font-size:14px;color:var(--faint)}
 .lang-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--line)}
 .lang-bar span{display:block;height:100%}
 .lang-bar[hidden]{display:none}
@@ -422,7 +423,43 @@ button.project-link{font-family:inherit;cursor:pointer}
 @keyframes ll-shift{0%,12%{transform:translateY(0)}25%,85%{transform:translateY(56px)}95%,100%{transform:translateY(0)}}
 @keyframes ll-insert{0%,25%{opacity:0;transform:translateX(-130px)}42%,85%{opacity:1;transform:translateX(0)}92%,100%{opacity:0;transform:translateX(0)}}
 @keyframes ll-call{0%,8%{opacity:0}16%,85%{opacity:1}92%,100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.laser *,.stoch path,.hashviz *,.llviz *{animation:none}.llnode.n3{transform:translateY(56px)}.llnode.nnew,.llcall{opacity:1}.hkey{opacity:1}.hkey.k1{transform:translate(174px,-34px)}.hkey.k2{transform:translate(174px,62px)}.hkey.k3{transform:translate(174px,-2px)}.stoch path{stroke-dashoffset:0}.laser .pulse{opacity:1}.laser .pulse:nth-child(3){transform:translateX(60px)}.laser .pulse:nth-child(4){transform:translateX(120px)}.project{transition:none}.project:hover{transform:none}}
+/* Binary tree card: walks the comparisons for one insert */
+.treeviz{display:block}
+.treeviz text{font:600 13px Menlo,Consolas,"DejaVu Sans Mono",monospace;text-anchor:middle;fill:var(--fg)}
+.treeviz circle{fill:var(--btn-bg);stroke:var(--faint);stroke-width:1.5}
+.tedge,.tlit{fill:none;stroke:var(--faint);stroke-width:1.6;stroke-linecap:round}
+.tlit{stroke:#30a46c;stroke-width:2.4;stroke-dasharray:1;stroke-dashoffset:1;opacity:0;animation:8s ease-in-out infinite}
+.tlit.e1{animation-name:tree-e1}.tlit.e2{animation-name:tree-e2}
+.v1 circle{animation:tree-v1 8s ease-in-out infinite}
+.v2 circle{animation:tree-v2 8s ease-in-out infinite}
+.treeviz .tnew circle{fill:#30a46c;stroke:#30a46c}
+.treeviz .tnew text{fill:#fff}
+.tnew{opacity:0;transform-box:fill-box;transform-origin:center;animation:tree-new 8s ease-in-out infinite}
+.treeviz .tcall{font-size:12px;fill:#30a46c;opacity:0;animation:ll-call 8s ease-in-out infinite}
+.treeviz .tcmp{font-size:12px;font-weight:500;fill:var(--faint);opacity:0;animation:8s ease-in-out infinite}
+.treeviz .c1{animation-name:tree-c1}.treeviz .c2{animation-name:tree-c2}
+@keyframes tree-v1{0%,12%{stroke:var(--faint);stroke-width:1.5}18%,86%{stroke:#30a46c;stroke-width:3}94%,100%{stroke:var(--faint);stroke-width:1.5}}
+@keyframes tree-v2{0%,36%{stroke:var(--faint);stroke-width:1.5}41%,86%{stroke:#30a46c;stroke-width:3}94%,100%{stroke:var(--faint);stroke-width:1.5}}
+@keyframes tree-e1{0%,28%{stroke-dashoffset:1;opacity:0}29%{stroke-dashoffset:1;opacity:1}38%,86%{stroke-dashoffset:0;opacity:1}94%,100%{stroke-dashoffset:0;opacity:0}}
+@keyframes tree-e2{0%,51%{stroke-dashoffset:1;opacity:0}52%{stroke-dashoffset:1;opacity:1}61%,86%{stroke-dashoffset:0;opacity:1}94%,100%{stroke-dashoffset:0;opacity:0}}
+@keyframes tree-c1{0%,14%{opacity:0}18%,32%{opacity:1}36%,100%{opacity:0}}
+@keyframes tree-c2{0%,38%{opacity:0}42%,56%{opacity:1}60%,100%{opacity:0}}
+@keyframes tree-new{0%,59%{opacity:0;transform:scale(.4)}65%{opacity:1;transform:scale(1.12)}69%,86%{opacity:1;transform:none}94%,100%{opacity:0;transform:none}}
+/* Sorting card: the three merge passes of a merge sort. --a to --d are each bar's x position after each pass */
+.sortviz{display:block}
+.sortviz text{font:500 12px Menlo,Consolas,"DejaVu Sans Mono",monospace;text-anchor:middle;fill:var(--faint)}
+.sortviz .scall{font-weight:600;fill:#30a46c}
+.sbar{transform:translateX(var(--d));animation:sort-bar 10s ease-in-out infinite}
+.sbar rect{fill:#30a46c;animation:sort-fill 10s ease-in-out infinite}
+.srun{opacity:0;animation:10s ease-in-out infinite}
+.srun path{fill:none;stroke:var(--faint);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.srun.s1{animation-name:sort-r1}.srun.s2{animation-name:sort-r2}.srun.s3{animation-name:sort-r3}
+@keyframes sort-bar{0%,10%{opacity:1;transform:translateX(var(--a))}20%,34%{transform:translateX(var(--b))}44%,58%{transform:translateX(var(--c))}68%,92%{opacity:1;transform:translateX(var(--d))}96%{opacity:0;transform:translateX(var(--d))}96.1%{opacity:0;transform:translateX(var(--a))}100%{opacity:1;transform:translateX(var(--a))}}
+@keyframes sort-fill{0%,66%{fill:#3e8ed0}72%,96%{fill:#30a46c}96.1%,100%{fill:#3e8ed0}}
+@keyframes sort-r1{0%,18%{opacity:0}22%,32%{opacity:1}36%,100%{opacity:0}}
+@keyframes sort-r2{0%,42%{opacity:0}46%,56%{opacity:1}60%,100%{opacity:0}}
+@keyframes sort-r3{0%,66%{opacity:0}72%,92%{opacity:1}96%,100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.laser *,.stoch path,.hashviz *,.llviz *{animation:none}.treeviz *,.sortviz *{animation:none!important}.srun.s3{opacity:1}.tlit{stroke-dashoffset:0;opacity:1}.v1 circle,.v2 circle{stroke:#30a46c;stroke-width:3}.tnew,.treeviz .tcall{opacity:1}.llnode.n3{transform:translateY(56px)}.llnode.nnew,.llcall{opacity:1}.hkey{opacity:1}.hkey.k1{transform:translate(174px,-34px)}.hkey.k2{transform:translate(174px,62px)}.hkey.k3{transform:translate(174px,-2px)}.stoch path{stroke-dashoffset:0}.laser .pulse{opacity:1}.laser .pulse:nth-child(3){transform:translateX(60px)}.laser .pulse:nth-child(4){transform:translateX(120px)}.project{transition:none}.project:hover{transform:none}}
 
 @media(max-width:768px){
 .layout{grid-template-columns:minmax(0,1fr);gap:28px;padding:64px 18px 40px}
@@ -490,29 +527,6 @@ html.doc-zoom::view-transition-old(root),html.doc-zoom::view-transition-new(root
 /* Winter snow, drawn by a script in index.html (December to February). */
 .snow{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
 
-/* Christmas wreath around the portrait, drawn by a script in index.html (December 1 to January 6).
-   While it is up the photo shrinks inside its box, so the wreath and bow fit in the sidebar's space; the box is square, so inset:9% matches the padding. */
-.portrait-wrap.wreathed{padding:9%}
-.portrait-wrap.wreathed .portrait{border-color:transparent}
-.wreath{position:absolute;inset:9%;width:auto;height:auto;overflow:visible;pointer-events:none}
-.wreath .base{fill:none;stroke:#0a2416;stroke-width:10}
-.wreath .needles{fill:none;stroke-width:.5;stroke-linecap:round}
-.wreath .wire{fill:none;stroke:#0e2a18;stroke-width:.5;stroke-linecap:round}
-.wreath .berry{fill:#c8102e;stroke:#6e0a1a;stroke-width:.2}
-.wreath .berry-shine{fill:#fff;opacity:.6}
-.wreath .socket{fill:#2b3a2f}
-.wreath .shine{fill:#fff;opacity:.55}
-.wreath .glow,.wreath .glass{animation:var(--d) var(--dl) infinite}
-.wreath .glow{animation-name:light-glow}
-.wreath .glass{animation-name:light-glass}
-.wreath .loop,.wreath .tail{fill:#d11f35;stroke:#7d0f1e;stroke-width:.25;stroke-linejoin:round}
-.wreath .loop-in{fill:#9c1426}
-.wreath .knot{fill:#b3192d;stroke:#7d0f1e;stroke-width:.25}
-.wreath .bow-shine{fill:none;stroke:#ff8a96;stroke-width:.45;stroke-linecap:round;opacity:.6}
-@keyframes light-glow{0%,40%,60%,100%{opacity:1}44%{opacity:.1}48%{opacity:.85}52%{opacity:.15}78%{opacity:.7}}
-@keyframes light-glass{0%,40%,60%,100%{opacity:1}44%{opacity:.45}48%{opacity:.95}52%{opacity:.5}78%{opacity:.85}}
-@media (prefers-reduced-motion: reduce){.wreath .glow,.wreath .glass{animation:none}}
-
 /* Article pages: Typst documents compiled to HTML by tools/build-articles.py, with math as MathML. */
 @font-face{font-family:"STIX Two Math";font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource/stix-two-math@5.3.1/files/stix-two-math-latin-400-normal.woff2) format("woff2")}
 .back-link{display:inline-block;margin-bottom:8px;font-size:16px;color:var(--faint);text-decoration:none}
@@ -545,38 +559,22 @@ html.doc-zoom::view-transition-old(root),html.doc-zoom::view-transition-new(root
 .article-body .equation:target{background:color-mix(in srgb,var(--fg) 7%,transparent)}
 .article-body a[href^="#"]{text-decoration-color:var(--faint)}
 
-/* "Liquid glass" on every page: colored light moving behind the page, seen through a frosted card with a bright rim.
-   The light is four soft glows (.glow-field in index.html). Each wanders on its own: one animation moves it left and right
-   (the translate property), another up and down while it swells (transform). Their periods differ, so the paths never
-   repeat in step and the glows never stop together. */
-:root{--glass-a:rgba(70,110,255,.5);--glass-b:rgba(160,80,255,.4);--glass-c:rgba(0,190,170,.34);--glass-d:rgba(255,100,150,.28);
-  --glass-fill:rgba(255,255,255,.06);--glass-fill-2:rgba(255,255,255,.015);--glass-edge:rgba(255,255,255,.16);--glass-rim:rgba(255,255,255,.55);--glass-shadow:rgba(0,0,0,.65)}
-:root[data-theme="light"]{--glass-a:rgba(90,140,255,.42);--glass-b:rgba(180,120,255,.34);--glass-c:rgba(40,200,180,.32);--glass-d:rgba(255,140,170,.3);
-  --glass-fill:rgba(255,255,255,.55);--glass-fill-2:rgba(255,255,255,.30);--glass-edge:rgba(255,255,255,.85);--glass-rim:rgba(255,255,255,1);--glass-shadow:rgba(40,60,120,.22)}
-.glow-field{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.glow-field i{position:absolute;left:var(--x);top:var(--y);width:var(--w);height:var(--h);margin:calc(var(--h)/-2) 0 0 calc(var(--w)/-2);
-  border-radius:50%;background:radial-gradient(closest-side,var(--col),transparent);will-change:transform,translate}
-.glow-field i:nth-child(1){--x:16vw;--y:24vh;--w:66vw;--h:73vh;--col:var(--glass-a);animation:glow-x1 23s ease-in-out -6s infinite alternate,glow-y1 31s ease-in-out -14s infinite alternate}
-.glow-field i:nth-child(2){--x:84vw;--y:11vh;--w:58vw;--h:69vh;--col:var(--glass-b);animation:glow-x2 29s ease-in-out -19s infinite alternate,glow-y2 21s ease-in-out -3s infinite alternate}
-.glow-field i:nth-child(3){--x:71vw;--y:84vh;--w:73vw;--h:80vh;--col:var(--glass-c);animation:glow-x3 26s ease-in-out -11s infinite alternate,glow-y3 34s ease-in-out -25s infinite alternate}
-.glow-field i:nth-child(4){--x:11vw;--y:89vh;--w:55vw;--h:62vh;--col:var(--glass-d);animation:glow-x4 33s ease-in-out -2s infinite alternate,glow-y4 25s ease-in-out -17s infinite alternate}
-@keyframes glow-x1{to{translate:38vw 0}}
-@keyframes glow-y1{to{transform:translateY(34vh) scale(1.2)}}
-@keyframes glow-x2{to{translate:-40vw 0}}
-@keyframes glow-y2{to{transform:translateY(42vh) scale(.85)}}
-@keyframes glow-x3{to{translate:-36vw 0}}
-@keyframes glow-y3{to{transform:translateY(-40vh) scale(1.15)}}
-@keyframes glow-x4{to{translate:42vw 0}}
-@keyframes glow-y4{to{transform:translateY(-38vh) scale(1.25)}}
+/* "Liquid glass" on every page: the Earth turning behind the page (.earth, drawn by a script in index.html), seen through a
+   lightly tinted glass card with a bright rim. The script tones the globe down so text over it stays readable.
+   The script also frosts the globe behind the card; a backdrop-filter this large over a moving globe is slow. */
+:root{--glass-fill:rgba(10,14,22,.44);--glass-fill-2:rgba(10,14,22,.34);--glass-edge:rgba(255,255,255,.16);--glass-rim:rgba(255,255,255,.55);--glass-shadow:rgba(0,0,0,.65)}
+:root[data-theme="light"]{--glass-fill:rgba(255,255,255,.52);--glass-fill-2:rgba(255,255,255,.44);--glass-edge:rgba(255,255,255,.85);--glass-rim:rgba(255,255,255,1);--glass-shadow:rgba(40,60,120,.22)}
+:root[data-theme="light"] body{background:linear-gradient(#dbe9ff,#f6f9ff) fixed}
+.earth{position:fixed;left:0;top:0;width:100%;height:100%;height:100lvh;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s}
+.earth.ready{opacity:1}
+:root[data-theme="light"] .sidebar{--faint:#4a4a4a}
 main.card{position:relative;border-radius:20px;border-color:var(--glass-edge);
   background:linear-gradient(140deg,var(--glass-fill),var(--glass-fill-2) 45%,var(--glass-fill));
-  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
   box-shadow:inset 0 1px 0 var(--glass-edge),inset 0 -1px 0 rgba(255,255,255,.05),0 30px 70px -28px var(--glass-shadow)}
 /* Specular rim: a 1px gradient ring, brightest at the top-left corner where the light catches the glass. */
 main.card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
   background:linear-gradient(135deg,var(--glass-rim),transparent 30%,transparent 70%,var(--glass-edge));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-@media(prefers-reduced-motion:reduce){.glow-field i{animation:none}}
 /* Panes: the boxes inside the card (project cards, document lists, Academics tiles, chips, buttons) and the sidebar's
    nav highlight are smaller panes of the same glass, so every page has the same look. */
 :root{--tile-edge:rgba(255,255,255,.14);--tile-bg:linear-gradient(140deg,rgba(255,255,255,.065),rgba(255,255,255,.015));
