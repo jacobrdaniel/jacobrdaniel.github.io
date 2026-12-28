@@ -9,6 +9,7 @@
 var HLJS="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/styles/";
 var theme=localStorage.getItem("theme")||"dark";
 document.documentElement.dataset.theme=theme;
+document.documentElement.dataset.world=localStorage.getItem("world")==="moon"?"moon":"earth";  // the globe in the background
 // Both code-highlighting themes load up front; the inactive one is switched off with media="not all" so toggling never waits on a download.
 document.write('<link rel="stylesheet" id="hljs-dark" href="'+HLJS+'github-dark.min.css" media="'+(theme==="light"?"not all":"all")+'">');
 document.write('<link rel="stylesheet" id="hljs-light" href="'+HLJS+'github.min.css" media="'+(theme==="light"?"all":"not all")+'">');
@@ -16,7 +17,7 @@ document.write('<link rel="stylesheet" id="hljs-light" href="'+HLJS+'github.min.
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=62">
+<link rel="stylesheet" href="style.css?v=63">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -549,69 +550,38 @@ addEventListener("DOMContentLoaded",()=>{
 });
 </script>
 <script>
-// Winter snow: small flakes drifting down over the page, from December through February only.
-// Off when the visitor prefers reduced motion. The canvas ignores the pointer, so everything under it still works.
-addEventListener("DOMContentLoaded",()=>{
-  const month=new Date().getMonth();
-  if(![11,0,1].includes(month)||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-  const canvas=document.createElement("canvas");
-  canvas.className="snow";canvas.setAttribute("aria-hidden","true");
-  document.body.append(canvas);
-  const ctx=canvas.getContext("2d");
-  let W=0,H=0,flakes=[];
-  const flake=(top)=>{
-    const r=.6+Math.random()**2*2.2;  // mostly small flakes, a few larger ones
-    return {x:Math.random()*W,y:top?-r-Math.random()*40:Math.random()*H,r,
-      vy:12+r*14,sway:6+Math.random()*14,freq:.4+Math.random()*.8,phase:Math.random()*6.3,a:.35+Math.random()*.5};
-  };
-  const resize=()=>{
-    const dpr=devicePixelRatio||1;
-    W=innerWidth;H=innerHeight;
-    canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
-    const n=Math.min(160,Math.round(W*H/9000));
-    while(flakes.length<n)flakes.push(flake(false));
-    flakes.length=n;
-  };
-  addEventListener("resize",resize);
-  resize();
-  let last=0,t=0;
-  const frame=now=>{
-    requestAnimationFrame(frame);
-    const dt=Math.min((now-(last||now))/1000,.1);last=now;t+=dt;
-    const light=document.documentElement.dataset.theme==="light";
-    ctx.clearRect(0,0,W,H);
-    ctx.fillStyle=light?"rgb(120,150,190)":"#fff";
-    for(const f of flakes){
-      f.y+=f.vy*dt;
-      if(f.y>H+f.r)Object.assign(f,flake(true));
-      const x=f.x+Math.sin(t*f.freq+f.phase)*f.sway;
-      ctx.globalAlpha=f.a;
-      ctx.beginPath();ctx.arc(x,f.y,f.r,0,6.2832);ctx.fill();
-    }
-  };
-  requestAnimationFrame(frame);
-});
-</script>
-<script>
-// Background: the Earth turning in space, with a green ping on Clemson, SC. One WebGL shader ray-casts the globe onto a
-// fixed canvas (.earth in style.css) behind the page: the day map with drifting clouds, city lights on the night side, a
-// thin atmosphere. It is seen from close by: the globe is wider than the screen and its horizon curves across the top.
-// A small satellite follows the horizon from left to right, just above it, then comes around again.
-// Visitors who prefer reduced motion get a still globe with Clemson in front and a still satellite; without WebGL 2 the page has a plain background.
-// Maps in earth/: NASA's Blue Marble (October), its cloud layer and Black Marble, all public domain. They hold only latitudes
-// 90 to -22.5, since the rest never comes into view. The small day map shows first; big screens then swap in the sharp one.
+// Background: a globe turning in space, either the Earth or the Moon; #world-toggle switches, and the choice is kept in
+// localStorage ("world") and on <html data-world>. A WebGL shader ray-casts the globe onto a fixed canvas (.globe in style.css)
+// behind the page. It is seen from close by: the globe is wider than the screen and its horizon curves across the top.
+//   Earth: the day map with drifting clouds, city lights on the night side, a thin atmosphere and a green ping on Clemson, SC.
+//     A small satellite follows the horizon from left to right, just above it, then comes around again.
+//   Moon: a color map lit using the slopes of the real terrain. An Apollo spacecraft flies the satellite's route, and a small Earth
+//     hangs in the sky.
+// The two are variants of one shader (#ifdef MOON). Each is compiled, and its maps downloaded, the first time it is shown.
+// Visitors who prefer reduced motion get a still picture; without WebGL 2 the page has a plain background and no switch.
+// Maps in earth/ and moon/ (sources in their READMEs) are NASA's, public domain. They hold only latitudes 90 to -22.5, since
+// the rest never comes into view. The small color map shows first; big screens then swap in the sharp one.
 addEventListener("DOMContentLoaded",async()=>{
-  const CLEMSON=[34.6834,-82.8374],TURN=120,TILT=0;  // latitude and longitude; seconds per turn; degrees north the view looks from
-  const canvas=document.querySelector(".earth"),card=document.querySelector("main.card"),root=document.documentElement;
+  const TURN=120,TILT=0;  // seconds per turn; degrees north the view looks from
+  // start: the longitude in the middle when the page opens. spot: latitude and longitude of the ping, if any. maps: each sampler in the shader and its file, or a small and a sharp one.
+  const WORLDS={
+    earth:{start:-70.8374,spot:[34.6834,-82.8374],maps:{day:["earth/day-small","earth/day"],night:["earth/night"],clouds:["earth/clouds"]}},
+    moon:{start:15.6339,maps:{soil:["moon/ground-small","moon/ground"],east:["moon/slope-east"],north:["moon/slope-north"],home:["moon/earth"]}},
+  };
+  const canvas=document.querySelector(".globe"),toggle=document.getElementById("world-toggle"),card=document.querySelector("main.card"),root=document.documentElement;
   const gl=canvas.getContext("webgl2",{premultipliedAlpha:true,antialias:false,powerPreference:"low-power"});
   if(!gl)return;
   const VERT=`#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
-  const FRAG=`#version 300 es
-precision highp float;
-uniform vec4 card;uniform vec2 center;uniform float R,px,lon0,tilt,time,light,strength;uniform vec3 clemson;
-uniform sampler2D day,night,clouds;
-uniform vec3 sat,orbit;uniform float satSize;  // satellite: position and half its span in globe radii; orbit is its orbit's axis
+  const FRAG=`precision highp float;
+uniform vec4 card;uniform vec2 center;uniform float R,px,lon0,tilt,time,light,strength;
+#ifdef MOON
+uniform sampler2D soil,east,north,home;uniform vec3 homeAt;  // color, slopes, the Earth; where the Earth is and its size, in globe radii
+const float RELIEF=2.2;
+#else
+uniform sampler2D day,night,clouds;uniform vec2 spot;
+#endif
+uniform vec3 sat,orbit;uniform float satSize;  // spacecraft: position and half its span in globe radii; orbit is its orbit's axis
 out vec4 color;
 const float PI=3.14159265,FROST=9.;
 // Longitude jumps from one edge of the map to the other; taking the smaller of two derivatives hides the seam.
@@ -646,13 +616,107 @@ float rod(vec3 o,vec3 d,vec3 a,vec3 b,float r,out vec3 n){
   return t;
 }
 float rand(vec2 v){return fract(sin(dot(v,vec2(12.99,78.23)))*43758.5);}
-// The satellite, in half-spans from its middle. Columns of body and wing are the parts' own axes: x along the panels,
-// y away from Earth (body) or out of the panels' sunny side (wing). The dish hangs at DISH and opens toward aim.
+// The spacecraft, in half-spans from its middle. Columns of body and wing are its own axes: x along the direction of flight,
+// y away from the globe (body) or out of the solar panels' sunny side (wing). Its dish opens toward aim.
 mat3 body,wing;vec3 aim;
-const vec3 DISH=vec3(0.,-.33,0.);
-const int FOIL=0,METAL=1,DARK=2,PANEL=3,WHITE=4;
+void pose(vec3 L){
+  // Along the direction of flight, but turned a little so two sides show.
+  vec3 up=normalize(sat),side=normalize(cross(up,orbit)+.45*orbit);side=normalize(side-up*dot(side,up));
+  vec3 facing=normalize(cross(side,cross(L+vec3(0.,0.,.9),side)));
+  body=mat3(side,up,cross(side,up));wing=mat3(side,facing,cross(side,facing));
+  aim=normalize(vec3(-.25,-1.,0.)+.9*vec3(0.,0.,1.)*body);  // down at the globe, and enough toward us to see into the dish
+}
 float T;vec3 N;int part;  // nearest hit so far: distance, normal, what was hit
 void hit(float t,vec3 n,int what){if(t>0.&&t<T){T=t;N=n;part=what;}}
+#ifdef MOON
+// Where a ray enters a cone cut off at x0 and x1, along the x axis, with radii r0 and r1 there (1e3 if it misses), and the normal.
+float cone(vec3 o,vec3 d,float x0,float x1,float r0,float r1,out vec3 n){
+  float k=(r1-r0)/(x1-x0),e=r0+k*(o.x-x0),A=dot(d.yz,d.yz)-k*k*d.x*d.x,B=dot(o.yz,d.yz)-k*d.x*e,q=B*B-A*(dot(o.yz,o.yz)-e*e),near=1e3,t;
+  n=vec3(0.);
+  for(float i=-1.;i<2.;i+=2.){
+    if(q>0.){
+      t=(-B+i*sqrt(q))/A;vec3 h=o+d*t;float r=r0+k*(h.x-x0);
+      if(t>0.&&t<near&&h.x>x0&&h.x<x1&&r>0.){near=t;n=normalize(vec3(-k*r,h.yz));}
+    }
+    t=((i<0.?x0:x1)-o.x)/d.x;  // the flat ends
+    if(t>0.&&t<near&&length(o.yz+d.yz*t)<(i<0.?r0:r1)){near=t;n=vec3(i,0.,0.);}
+  }
+  return near;
+}
+// An Apollo command and service module, flying nose first (x): engine bell, service module, command module, docking probe.
+const int SKIN=0,METAL=1,DARK=2,CABIN=3,WHITE=4;
+void trace(vec3 o,vec3 d){
+  T=1e3;
+  vec3 n,ob=o*body,db=d*body;float t;
+  t=cone(ob,db,-1.,-.5,.225,.06,n);hit(t,body*n,DARK);
+  t=cone(ob,db,-.5,.37,.35,.35,n);hit(t,body*n,SKIN);
+  t=cone(ob,db,.37,.4,.335,.335,n);hit(t,body*n,DARK);
+  t=cone(ob,db,.4,.9,.35,.075,n);hit(t,body*n,CABIN);
+  t=rod(ob,db,vec3(.88,0.,0.),vec3(1.,0.,0.),.025,n);hit(t,body*n,METAL);
+  // Four sets of small thrusters around the service module.
+  for(float i=0.;i<4.;i++){
+    float a=.6+i*1.5708;
+    vec3 e=vec3(0.,sin(a),cos(a)),s=vec3(0.,e.z,-e.y),at=vec3(.14,0.,0.)+e*.395;
+    t=rod(ob,db,at-e*.06,at,.03,n);hit(t,body*n,WHITE);
+    t=rod(ob,db,at-vec3(.085,0.,0.),at+vec3(.085,0.,0.),.016,n);hit(t,body*n,METAL);
+    t=rod(ob,db,at-s*.085,at+s*.085,.016,n);hit(t,body*n,METAL);
+  }
+  // The antenna for talking to Earth: four dishes on a boom at the back.
+  vec3 hub=vec3(-.56,-.58,.16),a=normalize(cross(aim,vec3(1.,0.,0.))),b=cross(aim,a);
+  t=rod(ob,db,vec3(-.46,-.26,.1),hub,.016,n);hit(t,body*n,METAL);
+  for(float i=0.;i<4.;i++){
+    vec3 at=hub+.115*(a*cos(i*1.5708+.785)+b*sin(i*1.5708+.785));
+    t=rod(ob,db,at,at+aim*.025,.075,n);hit(t,body*n,WHITE);
+    t=rod(ob,db,at,at+aim*.09,.012,n);hit(t,body*n,DARK);
+  }
+}
+// Its color at v; call pose first. Lit by the sun L, with its own shadows, and faintly from below by the gray Moon.
+vec4 spacecraft(vec2 v,vec3 L){
+  vec3 o=vec3(v,2.),d=vec3(0.,0.,-1.);
+  trace(o,d);
+  if(T>100.)return vec4(0.);
+  vec3 at=o+d*T,n=N,c=vec3(.6,.62,.66),q=at*body;float gloss=.5,sharp=20.,mirror=.3;
+  float turn=atan(q.y,q.z);  // around the hull, 0 facing us
+  if(part==SKIN){
+    c=vec3(.74,.76,.79);
+    if(abs(dot(n,body[0]))<.5){
+      // Panels with seams, white radiators, and the open bay of cameras that the later missions carried.
+      vec2 f=vec2(q.x,turn*.35);
+      float seam=min(abs(fract(turn/1.0472+.3)-.5)*.366,min(abs(f.x-.2),abs(f.x+.36)));
+      c*=mix(.9,1.06,rand(floor(vec2(turn/1.0472+.8,f.x*4.))));
+      if(f.x>.225&&f.x<.345)c=vec3(.96)*(abs(fract(turn/.3927)-.5)>.44?.6:1.);
+      if(f.x>-.34&&f.x<.0&&turn>.42&&turn<1.3)c=vec3(.95,.96,.98)*(abs(fract(f.x/.06)-.5)>.42?.78:1.);
+      c*=mix(.55,1.,smoothstep(.002,.009,seam));
+      if(f.x>-.44&&f.x<.05&&turn>-.62&&turn<-.1){
+        vec2 id=floor(vec2(f.x/.07,f.y/.06));
+        c=mix(vec3(.07),mix(vec3(.75,.55,.2),vec3(.5),rand(id+2.)),step(.45,rand(id)));mirror=.05;
+      }
+      vec2 g=vec2(f.x+.12,f.y-.055)/vec2(.13,.07);  // a small flag
+      if(g.x>0.&&g.x<1.&&g.y>-.5&&g.y<.5)c=g.x<.42&&g.y>0.?vec3(.1,.16,.45):fract(g.y*3.5)<.5?vec3(.8,.1,.13):vec3(.95);
+    }else c*=.6;
+  }else if(part==CABIN){
+    // Strips of silver film, slightly uneven, with the hatch and the windows.
+    float id=floor(turn/.2244),e=(rand(vec2(id,3.))-.5)*.22;
+    n=normalize(n+body*vec3(rand(vec2(id,floor(q.x*9.)))-.5,0.,0.)*.16+cross(n,body[0])*e);
+    c=mix(vec3(.72,.74,.78),vec3(.92,.93,.95),rand(vec2(id,floor(q.x*7.))));
+    c*=abs(fract(turn/.2244)-.5)>.45?.75:1.;
+    gloss=1.;sharp=16.;mirror=.55;
+    vec2 w=vec2(q.x-.62,abs(turn-.25)-.55);
+    if(abs(w.x)<.045&&abs(w.y)<.13){c=vec3(.04,.05,.08);mirror=.2;n=N;}
+    if(abs(max(abs(q.x-.58)/.12,abs(turn-.25)/.3)-1.)<.09)c*=.5;
+  }else if(part==DARK){c=vec3(.2,.19,.19);gloss=.3;mirror=.1;if(dot(n,body[0])<-.9)c=vec3(.04);}
+  else if(part==WHITE){c=vec3(.93,.94,.96);gloss=.12;mirror=0.;}
+  // What the metal mirrors: the bright ground below, black sky above.
+  float seen=smoothstep(.1,-.6,dot(reflect(d,n),body[1]))*mirror;
+  float sun=max(0.,dot(n,L)),glint=pow(max(0.,dot(n,normalize(L+vec3(0.,0.,1.)))),sharp)*gloss,below=max(0.,-dot(n,body[1]));
+  if(dot(N,L)>0.){trace(at+N*.004,L);if(T<100.){sun*=.2;glint*=.1;}}
+  // No brighter than its alpha, here or once faded: browsers may show anything else in wrong colors.
+  return vec4(min(c*(.2+.95*sun+vec3(.34,.33,.31)*below+vec3(.6,.58,.55)*seen)+mix(vec3(1.),c,.5)*glint,1.),1.);
+}
+#else
+// The satellite. Its dish hangs at DISH.
+const vec3 DISH=vec3(0.,-.33,0.);
+const int FOIL=0,METAL=1,DARK=2,PANEL=3,WHITE=4;
 void trace(vec3 o,vec3 d){
   T=1e3;
   vec3 n,a,b,ow=o*wing,dw=d*wing;float t;
@@ -691,15 +755,8 @@ void trace(vec3 o,vec3 d){
     t=rod(ob,db,DISH+aim*.085+.205*(a*cos(i*2.094+.5)+b*sin(i*2.094+.5)),feed,.005,n);hit(t,body*n,METAL);
   }
 }
-void pose(vec3 L){
-  // The panels spread along the direction of flight, with the whole craft turned a little so two sides show.
-  vec3 up=normalize(sat),side=normalize(cross(up,orbit)+.45*orbit);side=normalize(side-up*dot(side,up));
-  vec3 facing=normalize(cross(side,cross(L+vec3(0.,0.,.9),side)));
-  body=mat3(side,up,cross(side,up));wing=mat3(side,facing,cross(side,facing));
-  aim=normalize(vec3(-.25,-1.,0.)+.9*vec3(0.,0.,1.)*body);  // down at Earth, and enough toward us to see into the dish
-}
 // Its color at v; call pose first. Lit by the sun L, with its own shadows, and faintly from below by the blue Earth.
-vec4 satellite(vec2 v,vec3 L){
+vec4 spacecraft(vec2 v,vec3 L){
   vec3 o=vec3(v,2.),d=vec3(0.,0.,-1.);
   trace(o,d);
   if(T>100.)return vec4(0.);
@@ -732,6 +789,7 @@ vec4 satellite(vec2 v,vec3 L){
   // No brighter than its alpha, here or once faded: browsers may show anything else in wrong colors.
   return vec4(min(c*(.3+.95*sun+vec3(.2,.34,.55)*earth)+mix(vec3(1.),c,.5)*glint,1.),1.);
 }
+#endif
 void main(){
   // The card is a pane of liquid glass: what is behind it is frosted, and bent outward along the pane's edge.
   vec2 half_=card.zw*.5,c0=gl_FragCoord.xy-card.xy-half_,e=abs(c0)-half_+20.*px;
@@ -742,28 +800,61 @@ void main(){
   float r=length(p);
   // Sunlight comes from the right, so the sidebar is over the night side; in the light theme it is day all over.
   vec3 L=normalize(mix(vec3(.85,.3,.45),vec3(0.,.35,.9),light));
-  // Satellite, averaged over a small disc: under a pixel wide for smooth edges, wider behind the glass to frost it.
+  // Spacecraft, averaged over a small disc: under a pixel wide for smooth edges, wider behind the glass to frost it.
   vec4 craft=vec4(0.);
   vec2 off=(p-sat.xy)/satSize;
   if(dot(off,off)<1.3){
     pose(L);
     for(int i=0;i<16;i++){
       float a=float(i)*2.39996;
-      craft+=satellite(off+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/16.)*mix(.6,1.6,glass)*px/(R*satSize),L)/16.;
+      craft+=spacecraft(off+vec2(cos(a),sin(a))*sqrt((float(i)+.5)/16.)*mix(.6,1.6,glass)*px/(R*satSize),L)/16.;
     }
     craft*=mix(1.,.75,glass)*mix(1.,.8,light);  // fainter behind the text
+#ifdef MOON
+    float blink=pow(max(0.,sin(time*2.1)),24.),far=length(off-(body*vec3(-.2,.37,0.)).xy);  // on its back
+    craft+=vec4(1.,.86,.6,1.)*blink*(exp(-far*far*200.)+.3*exp(-far*far*16.))*(1.-craft.a*.3);
+#else
     float blink=pow(max(0.,sin(time*2.6)),12.),far=length(off-(body*vec3(.2,.45,0.)).xy);  // on an antenna's tip
     craft+=vec4(1.,.16,.1,1.)*blink*(exp(-far*far*160.)+.3*exp(-far*far*14.))*(1.-craft.a*.3);
+#endif
     craft=min(craft,1.);
   }
+#ifdef MOON
+  // The home planet, small in the black sky.
+  vec4 sky=vec4(0.);
+  vec2 g=(p-homeAt.xy)/homeAt.z;
+  float gr=length(g);
+  if(gr<1.6){
+    float ga=mix(.8,2.4,glass)*px/(R*homeAt.z),disc=1.-smoothstep(1.-ga,1.+ga,gr);
+    vec3 gn=vec3(g,sqrt(max(0.,1.-gr*gr))),h=vec3(g*mat2(.92,-.39,.39,.92),gn.z);  // its axis leans over
+    float day=dot(gn,L);
+    vec3 e=textureLod(home,vec2((atan(h.x,h.z)+time*.05)/(2.*PI)-.05,.5-asin(clamp(h.y,-1.,1.))/PI),max(0.,log2(82./(R*homeAt.z)))+glass).rgb;
+    e=(pow(e,vec3(.72))*1.3+vec3(.2,.45,.9)*pow(1.-gn.z,2.5))*smoothstep(-.12,.5,day)+vec3(.006,.01,.02);
+    float glow=exp(-max(gr-1.,0.)*9.)*(1.-disc)*.55*smoothstep(-.7,.6,dot(g/max(gr,.01),normalize(L.xy)))*(1.-smoothstep(1.3,1.6,gr));
+    sky=vec4(min(e,1.)*disc+vec3(.3,.6,1.)*glow,disc+glow)*mix(1.,.8,glass)*mix(1.,.7,light);
+  }
+  float aa=max(px,frost*.8)/R,edge=1.-smoothstep(1.-aa,1.+aa,r);
+  if(edge<=0.){color=craft+sky*(1.-craft.a);return;}
+#else
   if(r>1.2){color=craft;return;}
   float aa=max(px,frost*.8)/R,edge=1.-smoothstep(1.-aa,1.+aa,r);
-  // Sphere normal, first as seen, then turned to Earth's axes (y through the north pole, z through longitude lon0).
+#endif
+  // Sphere normal, first as seen, then turned to the globe's axes (y through the north pole, z through longitude lon0).
   vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
   float s=sin(tilt),c=cos(tilt);
   vec3 q=vec3(n.x,n.y*c+n.z*s,n.z*c-n.y*s);
   float lon=atan(q.x,q.z)+lon0,lat=asin(clamp(q.y,-1.,1.));
   vec2 uv=vec2(lon/(2.*PI)+.5,(.5-lat/PI)/.625);
+#ifdef MOON
+  // Tilt the surface by the slopes of the real terrain, a little exaggerated, so that craters and mountains catch the light.
+  // No air: a hard edge between day and night, and no glow around the globe. The night side has a trace of light from Earth.
+  vec3 ground=map(soil,uv,frost),toEast=normalize(vec3(q.z,0.,-q.x)+vec3(1e-5)),toNorth=cross(q,toEast);
+  vec2 slope=(vec2(map(east,uv,frost).r,map(north,uv,frost).r)*2.-1.)*.6*RELIEF;
+  vec3 b=normalize(q-slope.x*toEast-slope.y*toNorth);
+  b=vec3(b.x,b.y*c-b.z*s,b.z*c+b.y*s);
+  float sun=max(0.,dot(b,L))*smoothstep(-.12,.12,dot(n,L)),lit=mix(pow(sun,.8),.08+1.05*sun*sun,light);
+  vec3 col=ground*(mix(2.2,1.15,light)*lit+vec3(.03,.042,.065));
+#else
   vec3 ground=map(day,uv,frost);
   float cloud=map(clouds,uv+vec2(time*.00012,0.),frost).r,city=map(night,uv,frost).r;
   float sun=dot(n,L),lit=mix(smoothstep(-.15,.45,sun),smoothstep(-1.2,.4,sun),light);
@@ -773,10 +864,12 @@ void main(){
   col+=vec3(.25,.55,1.)*rim*(.12+.75*lit);
   col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,1.+.35*glass);  // richer color through the glass
   col=max(col,0.);
+#endif
   // Tone the globe down (dark theme) or fade it out (light theme) so text over it stays readable; the ping keeps its full color.
   col=mix(col/(1.+.45*col)*strength,mix(vec3(.95,.97,1.),pow(clamp(col,0.,1.),vec3(.6)),strength),light);
+#ifndef MOON
   // Ping: a dot with two rings spreading over the surface, sized in CSS pixels. It goes around the back with the globe.
-  float clat=clemson.x,dlon=clemson.y-lon0;
+  float clat=spot.x,dlon=spot.y-lon0;
   vec3 k=vec3(cos(clat)*sin(dlon),sin(clat),cos(clat)*cos(dlon));
   float d=acos(clamp(dot(q,k),-1.,1.))*R/px,front=smoothstep(.0,.2,k.y*s+k.z*c);
   float ping=0.;
@@ -788,79 +881,116 @@ void main(){
   col=mix(col,green,clamp(ping*front,0.,1.));
   col=mix(col,vec3(1.),front*(1.-smoothstep(5.2,6.4,d)));
   col=mix(col,green,front*(1.-smoothstep(3.6,4.8,d)));
+#endif
+#ifdef MOON
+  color=craft+(vec4(col,1.)*edge+sky*(1.-edge))*(1.-craft.a);
+#else
   // Atmosphere outside the edge, brighter toward the sun.
   float halo=exp(-max(r-1.,0.)*22.)*(1.-edge)*mix(.25+.5*max(0.,dot(normalize(p+1e-5),normalize(L.xy))),.45,light)*(1.-smoothstep(1.12,1.2,r));
   halo*=mix(.4+strength*.6,strength,light);
   color=craft+vec4(col*edge+vec3(.3,.6,1.)*halo,edge+halo)*(1.-craft.a);
+#endif
 }`;
-  const prog=gl.createProgram();
-  for(const [type,src] of[[gl.VERTEX_SHADER,VERT],[gl.FRAGMENT_SHADER,FRAG]]){
-    const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);gl.attachShader(prog,sh);
-    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))console.error("Earth shader:",gl.getShaderInfoLog(sh));
-  }
-  gl.linkProgram(prog);
-  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return;
-  gl.useProgram(prog);
+  const rad=Math.PI/180;
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(gl.getAttribLocation(prog,"p"));
-  gl.vertexAttribPointer(gl.getAttribLocation(prog,"p"),2,gl.FLOAT,false,0,0);
-  const u=n=>gl.getUniformLocation(prog,n),rad=Math.PI/180;
-  const loc=Object.fromEntries(["card","center","R","px","lon0","time","light","strength","sat","satSize"].map(n=>[n,u(n)]));
-  gl.uniform1f(u("tilt"),TILT*rad);
-  gl.uniform3f(u("clemson"),CLEMSON[0]*rad,CLEMSON[1]*rad,0);
-  // Satellite orbit: a circle of ORBIT.r globe radii seen almost face on, so it stays just above the horizon and clear of the sidebar's text.
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  // Spacecraft's orbit: a circle of ORBIT.r globe radii seen almost face on, so it stays just above the horizon and clear of the sidebar's text.
   // Only the arc from angle FROM to TO (degrees) is flown, in PASS seconds; both ends are off screen, so it can start over.
   const ORBIT={r:1.12,lean:.97,roll:10*rad,FROM:140,TO:20,PASS:45};
   const [cr,sr,lz]=[Math.cos(ORBIT.roll),Math.sin(ORBIT.roll),Math.sqrt(1-ORBIT.lean**2)];
-  gl.uniform3f(u("orbit"),sr*lz,-cr*lz,ORBIT.lean);
-  const satellite=t=>{
+  const fly=(t,loc)=>{
     const a=(ORBIT.FROM+(ORBIT.TO-ORBIT.FROM)*(t/ORBIT.PASS%1))*rad,x=Math.cos(a)*ORBIT.r,y=Math.sin(a)*ORBIT.r;
     gl.uniform3f(loc.sat,x*cr-y*sr*ORBIT.lean,x*sr+y*cr*ORBIT.lean,y*lz);
   };
-  const texture=async(name,file,unit)=>{
-    const img=new Image();img.src="earth/"+file+".webp";await img.decode();
-    gl.activeTexture(gl.TEXTURE0+unit);
-    gl.deleteTexture(gl.getParameter(gl.TEXTURE_BINDING_2D));gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.uniform1i(u(name),unit);
-  };
-  try{await Promise.all([texture("day","day-small",0),texture("night","night",1),texture("clouds","clouds",2)]);}
-  catch(e){console.error("Earth maps:",e);return;}
+  // Compiles a world's shader and gets its maps, once; the result has what draw needs. Fails if either doesn't work.
+  const loaded={};
+  const load=name=>loaded[name]??=(async()=>{
+    const {start,spot,maps}=WORLDS[name],prog=gl.createProgram();
+    for(const [type,src] of[[gl.VERTEX_SHADER,VERT],[gl.FRAGMENT_SHADER,"#version 300 es\n"+(name==="moon"?"#define MOON\n":"")+FRAG]]){
+      const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);gl.attachShader(prog,sh);
+      if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))console.error("Globe shader:",gl.getShaderInfoLog(sh));
+    }
+    gl.bindAttribLocation(prog,0,"p");
+    gl.linkProgram(prog);
+    if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error("the shader for "+name+" doesn't work here");
+    const world={start,prog,tex:[]},u=n=>gl.getUniformLocation(prog,n),names=Object.keys(maps);
+    world.loc=Object.fromEntries(["card","center","R","px","lon0","time","light","strength","sat","satSize","homeAt"].map(n=>[n,u(n)]));
+    gl.useProgram(prog);
+    gl.uniform1f(u("tilt"),TILT*rad);
+    if(spot)gl.uniform2f(u("spot"),spot[0]*rad,spot[1]*rad);
+    gl.uniform3f(u("orbit"),sr*lz,-cr*lz,ORBIT.lean);
+    names.forEach((n,i)=>gl.uniform1i(u(n),i));
+    const texture=async(i,file)=>{
+      const img=new Image();img.src=file+".webp";await img.decode();
+      gl.activeTexture(gl.TEXTURE7);  // one that draw doesn't use
+      const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.deleteTexture(world.tex[i]||null);world.tex[i]=tex;
+    };
+    await Promise.all(names.map((n,i)=>texture(i,maps[n][0])));
+    if(innerWidth>768&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=8192&&!navigator.connection?.saveData)
+      names.forEach((n,i)=>{if(maps[n][1])texture(i,maps[n][1]).then(draw,()=>{});});  // if it fails, the small one stays
+    return world;
+  })();
   const still=matchMedia("(prefers-reduced-motion: reduce)");
-  let t=0,last=0;
+  let now=null,t=0,last=0;  // now: the world on screen
+  let W=0,H=0,K=0;
   const draw=()=>{
+    if(!now||!W)return;
+    const {loc,start}=now,moon=now===shown.moon;
+    gl.useProgram(now.prog);
+    now.tex.forEach((x,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,x);});
+    // top is where the horizon peaks; the globe's center is below the screen or near its bottom.
+    const wide=W>768,R=wide?Math.max(W*.62,H*.8):Math.max(W*1.1,H*.55),top=H*(wide?.16:.25);
+    gl.uniform2f(loc.center,W/2*K,(H-top-R)*K);gl.uniform1f(loc.R,R*K);gl.uniform1f(loc.px,K);
+    gl.uniform1f(loc.satSize,Math.min(72,Math.max(38,W*.046))*(moon?.85:1)/R);
+    if(moon)gl.uniform3f(loc.homeAt,W*.36/R,(R+top-H*.13)/R,Math.min(36,Math.max(20,W*.025))/R);  // in the sky at the upper right
     gl.uniform1f(loc.time,still.matches?1.2:t);
-    gl.uniform1f(loc.lon0,((CLEMSON[1]+12-(still.matches?0:t*360/TURN))%360)*rad);  // west to east, from just past Clemson
-    const light=root.dataset.theme==="light",wide=innerWidth>768;
-    satellite(still.matches?(wide?38:27):t+6);  // already on its way in when the page opens; when still, in open sky
+    gl.uniform1f(loc.lon0,((start-(still.matches?0:t*360/TURN))%360)*rad);  // west to east
+    const light=root.dataset.theme==="light";
+    fly(still.matches?(wide?38:27):t+6,loc);  // already on its way in when the page opens; when still, in open sky
     gl.uniform1f(loc.light,light?1:0);gl.uniform1f(loc.strength,light?.3:(wide?.62:.45));
     const b=card.getBoundingClientRect();
     gl.uniform4f(loc.card,b.left*K,(H-b.bottom)*K,b.width*K,b.height*K);
     gl.drawArrays(gl.TRIANGLES,0,3);
   };
-  let W=0,H=0,K=0;
-  // The canvas covers the screen. top is where the horizon peaks; the globe's center is below the screen or near its bottom.
+  // The canvas covers the screen.
   const place=()=>{
     const w=canvas.clientWidth,h=canvas.clientHeight,k=Math.min(devicePixelRatio||1,1.5);
     if(w===W&&h===H&&k===K)return;
     W=w;H=h;K=k;
-    const wide=W>768,R=wide?Math.max(W*.62,H*.8):Math.max(W*1.1,H*.55),top=H*(wide?.16:.25);
     canvas.width=Math.round(W*k);canvas.height=Math.round(H*k);
     gl.viewport(0,0,canvas.width,canvas.height);
-    gl.uniform2f(loc.center,W/2*k,(H-top-R)*k);gl.uniform1f(loc.R,R*k);
-    gl.uniform1f(loc.satSize,Math.min(72,Math.max(38,W*.046))/R);gl.uniform1f(loc.px,k);
     draw();
   };
+  // Shows a world: fades out the one on screen, if any, and fades in the new one once it has loaded.
+  const shown={};
+  const show=async name=>{
+    root.dataset.world=name;
+    const label=name==="moon"?"Switch to the Earth":"Switch to the Moon";toggle.title=label;toggle.setAttribute("aria-label",label);
+    canvas.classList.remove("ready");
+    try{[shown[name]]=await Promise.all([load(name),new Promise(r=>setTimeout(r,now?450:0))]);}
+    catch(e){
+      console.error("Globe:",e);delete loaded[name];
+      const back=Object.keys(shown).find(n=>shown[n]===now)||(name==="moon"?"earth":null);
+      if(root.dataset.world===name&&back)show(back);
+      return;
+    }
+    if(root.dataset.world!==name)return;  // switched again meanwhile
+    now=shown[name];draw();toggle.hidden=false;canvas.classList.add("ready");
+  };
+  toggle.addEventListener("click",()=>{
+    const name=root.dataset.world==="moon"?"earth":"moon";
+    localStorage.setItem("world",name);show(name);
+  });
   place();
   addEventListener("resize",place);
   addEventListener("scroll",draw,{passive:true});new ResizeObserver(draw).observe(card);  // keep the glass on the card
   new MutationObserver(draw).observe(root,{attributes:true,attributeFilter:["data-theme"]});
-  canvas.classList.add("ready");
-  if(innerWidth>768&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=8192&&!navigator.connection?.saveData)
-    texture("day","day",0).then(draw,()=>{});  // if it fails, the small one stays
+  show(root.dataset.world);
   // About 30 frames a second is plenty at this speed, and easier on batteries.
   const frame=now=>{
     requestAnimationFrame(frame);
@@ -1522,7 +1652,11 @@ addEventListener("DOMContentLoaded",()=>{
 </head>
 <body>
 <!-- The colored light behind the liquid glass (style.css). -->
-<canvas class="earth" aria-hidden="true"></canvas>
+<canvas class="globe" aria-hidden="true"></canvas>
+<button id="world-toggle" type="button" aria-label="Switch to the Moon" title="Switch to the Moon" hidden>
+  <svg class="to-earth" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 2.7 4.6 5.7 4.6 9s-1.4 6.3-4.6 9c-3.2-2.7-4.6-5.7-4.6-9s1.4-6.3 4.6-9z"/></svg>
+  <svg class="to-moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="9.3" r="2.3"/><circle cx="15.3" cy="13" r="1.7"/><circle cx="10" cy="16.2" r="1.3"/></svg>
+</button>
 <button id="theme-toggle" type="button" aria-label="Toggle light/dark mode" title="Toggle light/dark mode">
   <svg class="sun" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
   <svg class="moon" viewBox="0 0 24 24" width="24" height="24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="currentColor"/></svg>

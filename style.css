@@ -528,6 +528,16 @@ pre code.hljs{padding:0}
 /* Typst output injects a global "svg{fill:none}" rule; keep the icon fills explicit. */
 #theme-toggle .moon path,#theme-toggle .sun circle{fill:currentColor}
 
+/* Earth or Moon in the background: shows the current one, like the theme toggle. Below it where there is room beside the card, else next to it. */
+#world-toggle{position:fixed;top:16px;right:58px;z-index:10;display:grid;place-items:center;width:40px;height:40px;padding:0;background:transparent;color:var(--fg);border:0;border-radius:7px;cursor:pointer}
+#world-toggle[hidden]{display:none}
+#world-toggle:hover{color:var(--accent);opacity:.7}
+#world-toggle:focus-visible{outline:2px solid var(--fg);outline-offset:-2px}
+#world-toggle svg{stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+#world-toggle svg *{fill:none}
+:root:not([data-world="moon"]) #world-toggle .to-moon,:root[data-world="moon"] #world-toggle .to-earth{display:none}
+@media(min-width:1400px){#world-toggle{top:60px;right:16px}}
+
 /* Crossfade between color schemes (see theme toggle in index.html). */
 /* Every part of the page (root and the named card) fades on the same timing, so nothing switches ahead of the rest. */
 ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:.9s;animation-timing-function:cubic-bezier(.4,0,.2,1)}
@@ -547,8 +557,6 @@ html.doc-zoom::view-transition-old(root),html.doc-zoom::view-transition-new(root
 @keyframes page-out{to{opacity:0;transform:translateX(-24px)}}
 @keyframes page-in{from{opacity:0;transform:translateX(24px)}}
 
-/* Winter snow, drawn by a script in index.html (December to February). */
-.snow{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
 
 /* Article pages: Typst documents compiled to HTML by tools/build-articles.py, with math as MathML. */
 @font-face{font-family:"STIX Two Math";font-display:swap;src:url(https://cdn.jsdelivr.net/npm/@fontsource/stix-two-math@5.3.1/files/stix-two-math-latin-400-normal.woff2) format("woff2")}
@@ -582,14 +590,14 @@ html.doc-zoom::view-transition-old(root),html.doc-zoom::view-transition-new(root
 .article-body .equation:target{background:color-mix(in srgb,var(--fg) 7%,transparent)}
 .article-body a[href^="#"]{text-decoration-color:var(--faint)}
 
-/* "Liquid glass" on every page: the Earth turning behind the page (.earth, drawn by a script in index.html), seen through a
+/* "Liquid glass" on every page: the Earth or the Moon turning behind the page (.globe, drawn by a script in index.html), seen through a
    lightly tinted glass card with a bright rim. The script tones the globe down so text over it stays readable.
    The script also frosts the globe behind the card; a backdrop-filter this large over a moving globe is slow. */
 :root{--glass-fill:rgba(10,14,22,.44);--glass-fill-2:rgba(10,14,22,.34);--glass-edge:rgba(255,255,255,.16);--glass-rim:rgba(255,255,255,.55);--glass-shadow:rgba(0,0,0,.65)}
 :root[data-theme="light"]{--glass-fill:rgba(255,255,255,.52);--glass-fill-2:rgba(255,255,255,.44);--glass-edge:rgba(255,255,255,.85);--glass-rim:rgba(255,255,255,1);--glass-shadow:rgba(40,60,120,.22)}
 :root[data-theme="light"] body{background:linear-gradient(#dbe9ff,#f6f9ff) fixed}
-.earth{position:fixed;left:0;top:0;width:100%;height:100%;height:100lvh;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s}
-.earth.ready{opacity:1}
+.globe{position:fixed;left:0;top:0;width:100%;height:100%;height:100lvh;z-index:-1;pointer-events:none;opacity:0;transition:opacity .45s}
+.globe.ready{opacity:1;transition-duration:1.2s}
 :root[data-theme="light"] .sidebar{--faint:#4a4a4a}
 main.card{position:relative;border-radius:20px;border-color:var(--glass-edge);
   background:linear-gradient(140deg,var(--glass-fill),var(--glass-fill-2) 45%,var(--glass-fill));
