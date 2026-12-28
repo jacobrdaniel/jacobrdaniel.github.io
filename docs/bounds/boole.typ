@@ -21,4 +21,4 @@ $
   PP(union.big_(n=1)^(oo) A_n) = PP(union.big_(n=1)^(oo) B_n) 
   = sum_(n=1)^(oo) PP(B_n) <= sum_(n=1)^(oo) PP(A_n) 
 $
-thus completing the proof. #h(1fr) $square$.
+thus completing the proof. #h(1fr) $square$
