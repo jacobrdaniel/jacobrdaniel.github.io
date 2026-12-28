@@ -2468,6 +2468,29 @@ addEventListener("DOMContentLoaded",()=>{
     <!-- /typst-article -->
   </div>
 </section>
+<section class="page article bound-article" id="page-bound-second-moment" data-parent="bounds" hidden>
+  <a class="back-link" href="#bounds:second-moment">&larr; Probability Bounds</a>
+  <h2>Second moment method</h2>
+  <p class="article-meta">Probability Bounds</p>
+  <p class="bound-lineage" data-bound="second-moment"></p>
+  <div class="article-body">
+    <!-- typst-article src="docs/bounds/second-moment.typ" -->
+<p><strong>Theorem (Second Moment Method).</strong> Let <math><mi>𝑋</mi><mo>≥</mo><mn>0</mn></math> be a random variable such that <math><mn>0</mn><mo>&lt;</mo><mi>𝔼</mi><mrow><mo>[</mo><msup><mi>𝑋</mi><mn>2</mn></msup><mo>]</mo></mrow><mo>&lt;</mo><mi>∞</mi></math>. Then, we have</p>
+<div class="equation"><div class="math-block"><math display="block"><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>></mo><mn>0</mn></mrow><mo>)</mo></mrow><mo>≥</mo><mfrac><msup><mrow><mi>𝔼</mi><mrow><mo>[</mo><mi>𝑋</mi><mo>]</mo></mrow></mrow><mn>2</mn></msup><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mi>𝑋</mi><mn>2</mn></msup><mo>]</mo></mrow></mrow></mfrac><mi>.</mi></math></div>
+<span class="eq-num">(1)</span></div>
+<p><em>Proof (Discrete Case).</em> First, note that</p>
+<div class="equation"><div class="math-block"><math display="block"><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑋</mi><mspace width="0.2778em"/><msub><mi>𝕀</mi><mrow><mo>{</mo><mrow><mi>𝑋</mi><mo lspace="0em" rspace="0em">></mo><mn>0</mn></mrow><mo>}</mo></mrow></msub></mrow><mo>]</mo></mrow><mo>=</mo><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑋</mi></msub></mrow></munder><mi>𝑥</mi><mspace width="0.2222em"/><msub><mi>𝕀</mi><mrow><mo>{</mo><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">></mo><mn>0</mn></mrow><mo>}</mo></mrow></msub><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>=</mo><mi>𝑥</mi></mrow><mo>)</mo></mrow><mo>=</mo><munder><mo form="prefix" lspace="0em">∑</mo><mrow><mi>𝑥</mi><mo lspace="0em" rspace="0em">∈</mo><msub><mi>𝑆</mi><mi>𝑋</mi></msub></mrow></munder><mi>𝑥</mi><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>=</mo><mi>𝑥</mi></mrow><mo>)</mo></mrow><mo>=</mo><mi>𝔼</mi><mrow><mo>[</mo><mi>𝑋</mi><mo>]</mo></mrow><mi>.</mi></math></div>
+<span class="eq-num">(2)</span></div>
+<p>It is important to remember that this holds because <math><mi>𝑋</mi><mo>≥</mo><mn>0</mn></math>. Also note that because the indicator function <math><msub><mi>𝕀</mi><mrow><mo>{</mo><mo lspace="0em" rspace="0em">⋅</mo><mo>}</mo></mrow></msub></math> can only take on values of zero or one, <math><msubsup><mi>𝕀</mi><mrow><mo>{</mo><mo lspace="0em" rspace="0em">⋅</mo><mo>}</mo></mrow><mn>2</mn></msubsup><mo>=</mo><msub><mi>𝕀</mi><mrow><mo>{</mo><mo lspace="0em" rspace="0em">⋅</mo><mo>}</mo></mrow></msub></math>. As a result of this, we also have</p>
+<div class="equation"><div class="math-block"><math display="block"><mi>𝔼</mi><mrow><mo>[</mo><msubsup><mi>𝕀</mi><mrow><mo>{</mo><mrow><mi>𝑋</mi><mo lspace="0em" rspace="0em">></mo><mn>0</mn></mrow><mo>}</mo></mrow><mn>2</mn></msubsup><mo>]</mo></mrow><mo>=</mo><mi>𝔼</mi><mrow><mo>[</mo><msub><mi>𝕀</mi><mrow><mo>{</mo><mrow><mi>𝑋</mi><mo lspace="0em" rspace="0em">></mo><mn>0</mn></mrow><mo>}</mo></mrow></msub><mo>]</mo></mrow><mo>=</mo><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>></mo><mn>0</mn></mrow><mo>)</mo></mrow><mi>.</mi></math></div>
+<span class="eq-num">(3)</span></div>
+<p>Moreover, the indicator function is <em>also</em> a random variable. Thus, defining <math><mi>𝑌</mi><mo>≔</mo><msub><mi>𝕀</mi><mrow><mo>{</mo><mrow><mi>𝑋</mi><mo lspace="0em" rspace="0em">></mo><mn>0</mn></mrow><mo>}</mo></mrow></msub></math>, we can employ the Cauchy-Schwarz inequality alongside the derivations above to show that</p>
+<div class="equation"><div class="math-block"><math display="block"><mtable class="multiline-equation aligned"><mtr><mtd><msup><mrow><mi>𝔼</mi><mrow><mo>[</mo><mrow><mi>𝑋</mi><mi>𝑌</mi></mrow><mo>]</mo></mrow></mrow><mn>2</mn></msup></mtd><mtd><mo form="infix">≤</mo><mi>𝔼</mi><mrow><mo>[</mo><msup><mi>𝑋</mi><mn>2</mn></msup><mo>]</mo></mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mi>𝑌</mi><mn>2</mn></msup><mo>]</mo></mrow></mtd></mtr><mtr><mtd><mo form="infix" lspace="0em" stretchy="false">⟹</mo><msup><mrow><mi>𝔼</mi><mrow><mo>[</mo><mi>𝑋</mi><mo>]</mo></mrow></mrow><mn>2</mn></msup></mtd><mtd><mo form="infix">≤</mo><mi>𝔼</mi><mrow><mo>[</mo><msup><mi>𝑋</mi><mn>2</mn></msup><mo>]</mo></mrow><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>></mo><mn>0</mn></mrow><mo>)</mo></mrow></mtd></mtr><mtr><mtd><mo form="infix" lspace="0em" stretchy="false">⟹</mo><mi>ℙ</mi><mrow><mo>(</mo><mrow><mi>𝑋</mi><mo>></mo><mn>0</mn></mrow><mo>)</mo></mrow></mtd><mtd><mo form="infix">≥</mo><mfrac><msup><mrow><mi>𝔼</mi><mrow><mo>[</mo><mi>𝑋</mi><mo>]</mo></mrow></mrow><mn>2</mn></msup><mrow><mi>𝔼</mi><mrow><mo>[</mo><msup><mi>𝑋</mi><mn>2</mn></msup><mo>]</mo></mrow></mrow></mfrac><mo rspace="0em">,</mo></mtd></mtr></mtable></math></div>
+<span class="eq-num">(4)</span></div>
+<p>which is the inequality we wished to show.<span style="white-space: pre-wrap">&#x20;</span> <span class="push-right"><math><mi>□</mi></math></span></p>
+    <!-- /typst-article -->
+  </div>
+</section>
 <section class="page article bound-article" id="page-bound-frechet" data-parent="bounds" hidden>
   <a class="back-link" href="#bounds:frechet">&larr; Probability Bounds</a>
   <h2>Fréchet inequalities</h2>
