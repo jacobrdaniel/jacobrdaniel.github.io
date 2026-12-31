@@ -12,7 +12,7 @@ document.documentElement.dataset.world=localStorage.getItem("world")==="moon"?"m
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=67">
+<link rel="stylesheet" href="style.css?v=68">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -1727,7 +1727,20 @@ addEventListener("DOMContentLoaded",()=>{
 
 <div class="layout">
 <aside class="sidebar">
-  <div class="portrait-wrap"><img class="portrait" src="github-pfp.png" alt="Profile picture"></div>
+  <!-- The portrait is a looping clip from Tenor (https://tenor.com/view/6106836881169266148). It is a still frame that plays while
+       the mouse is over it, or after a tap on a touch screen; it stays still for visitors who prefer reduced motion. The old picture takes
+       its place if it can't load. (#t=0.001 makes iPhones show the first frame.) -->
+  <div class="portrait-wrap"><video class="portrait" src="https://media.tenor.com/VL_XybtZNeQAAAPo/yuta-yuta-okkotsu.mp4#t=0.001" preload="auto" loop muted playsinline disablepictureinpicture role="img" aria-label="Profile picture: Yuta Okkotsu from Jujutsu Kaisen"></video></div>
+  <script>
+  {
+    const clip=document.querySelector("video.portrait"),still=matchMedia("(prefers-reduced-motion: reduce)");
+    const play=()=>{if(!still.matches)clip.play().catch(()=>{});};
+    clip.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")play();});
+    clip.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")clip.pause();});
+    clip.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse"){if(clip.paused)play();else clip.pause();}});
+    clip.addEventListener("error",()=>{clip.replaceWith(Object.assign(new Image(),{className:"portrait",src:"github-pfp.png",alt:"Profile picture"}));});
+  }
+  </script>
   <h1 class="name">Jacob Reese Daniel</h1>
   <p class="handle">jrdnl@clemson.edu · he/him</p>
   <p class="bio">An incredibly useful moron.</p>
