@@ -545,7 +545,7 @@ addEventListener("DOMContentLoaded",async()=>{
   // start: the longitude in the middle when the page opens. spot: latitude and longitude of the ping, if any. maps: each sampler in the shader and its file, or a small and a sharp one.
   const WORLDS={
     earth:{start:-70.8374,spot:[34.6834,-82.8374],maps:{day:["earth/day-small","earth/day"],night:["earth/night"],clouds:["earth/clouds"],east:["earth/slope-east-small","earth/slope-east"],north:["earth/slope-north-small","earth/slope-north"]}},
-    moon:{start:15.6339,maps:{soil:["moon/ground-small","moon/ground"],east:["moon/slope-east"],north:["moon/slope-north"],home:["moon/earth"]}},
+    moon:{start:15.6339,maps:{soil:["moon/ground-small","moon/ground"],east:["moon/slope-east-small","moon/slope-east"],north:["moon/slope-north-small","moon/slope-north"],home:["moon/earth"]}},
   };
   const canvas=document.querySelector(".globe"),toggle=document.getElementById("world-toggle"),card=document.querySelector("main.card"),root=document.documentElement;
   const gl=canvas.getContext("webgl2",{alpha:false,depth:false,antialias:false,powerPreference:"low-power"});
