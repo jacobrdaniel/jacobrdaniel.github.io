@@ -12,7 +12,7 @@ document.documentElement.dataset.world=localStorage.getItem("world")==="moon"?"m
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=68">
+<link rel="stylesheet" href="style.css?v=69">
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release/build/highlight.min.js"></script>
 <script>addEventListener("DOMContentLoaded",()=>hljs.highlightAll())</script>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@myriaddreamin/typst.ts/dist/esm/contrib/all-in-one-lite.bundle.js" id="typst"></script>
@@ -85,6 +85,54 @@ addEventListener("DOMContentLoaded",()=>{
     root.classList.add("page-nav");
     document.startViewTransition(go).finished.finally(()=>root.classList.remove("page-nav"));
   });
+});
+</script>
+<script>
+// About page: the buttons under "A Quick Look" each open a snapshot of another page, one at a time. A snapshot is made from the page's
+// own content when it is opened: its programs and achievements, its projects, or its documents.
+addEventListener("DOMContentLoaded",()=>{
+  const view=document.getElementById("peek-view"),buttons=[...document.querySelectorAll(".peek")];
+  const el=(tag,cls,...kids)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids.filter(k=>k!=null));return e;};
+  const text=(root,sel)=>root.querySelector(sel)?.textContent.replace(/\s+/g," ").trim()||"";
+  const first=s=>s.match(/^.*?[.!?](?= |$)/)?.[0]||s;  // its first sentence
+  // One line of a list: a title that links to the real thing, a status such as "Work in progress", and a line of detail.
+  const row=(title,status,detail,link,img)=>{
+    const a=el("a","",title);a.href=link.href;if(link.target){a.target=link.target;a.rel="noopener";}
+    return el("li","",img?Object.assign(img.cloneNode(),{width:24,height:24}):null,el("div","",el("strong","",a),status?el("span","doc-status",status):null,el("small","",detail)));
+  };
+  const docs=(list,detail)=>{
+    const all=[...list.querySelectorAll(".doc")],most=3,shown=all.length>most?all.slice(0,most-1):all;  // a long list is cut short
+    return el("ul","peek-list",...shown.map(d=>{
+      const status=text(d,".doc-status"),title=text(d,".doc-title");
+      return row(status?title.slice(0,-status.length).trim():title,status,detail(d),d.querySelector(".doc-actions a"));
+    }),all.length>shown.length?el("li","",el("small","",`and ${all.length-shown.length} more`)):null);
+  };
+  const make={
+    academics:page=>[
+      el("ul","peek-programs",...[...page.querySelectorAll(".program")].map(p=>{
+        const icon=p.querySelector(".prog-icon").cloneNode(true);
+        for(const c of icon.querySelectorAll("[id]")){for(const u of icon.querySelectorAll(`[clip-path="url(#${c.id})"]`))u.setAttribute("clip-path",`url(#peek-${c.id})`);c.id="peek-"+c.id;}
+        return el("li",p.dataset.area,icon,el("small","",text(p,".prog-deg")),el("strong","",text(p,".prog-name")));
+      })),
+      el("ul","peek-stats",...[...page.querySelectorAll(".stat")].map(s=>{
+        const n=s.querySelector(".stat-num"),d=n?.dataset;
+        return el("li","",el("strong","",d?.count?(+d.count).toFixed(d.decimals||0)+(d.suffix||""):text(s,".stat-num")||"\u2713"),el("small","",[...s.querySelector(".stat-label").childNodes].map(k=>k.textContent.trim()).filter(Boolean).join(" ")));
+      }))],
+    projects:page=>[el("ul","peek-list",...[...page.querySelectorAll(".projects>.project:not(.placeholder),.projects>.proj-group")].map(p=>p.matches(".project")
+      ?row(text(p,"h3"),text(p,".status"),first(text(p,".project-desc")),p.querySelector("h3 a"),p.querySelector(".project-head img"))
+      :row(text(p,".pg-title"),"",text(p,".pg-meta"),{href:"#projects"},p.querySelector(".pg-icons img"))))],
+    notes:page=>[...page.querySelectorAll(".docs")].map(l=>docs(l,d=>first(text(d,".doc-summary")))),
+    research:page=>[...page.querySelectorAll(".docs")].flatMap(d=>[el("h4","",text(d,".docs-sub")),docs(d,x=>text(x,".doc-meta"))]),
+  };
+  const open=button=>{
+    for(const b of buttons)b.setAttribute("aria-expanded",b===button);
+    view.hidden=!button;
+    if(!button)return;
+    const name=button.dataset.page,more=el("a","project-link","Open "+button.textContent+" \u2192");more.href="#"+name;
+    view.dataset.page=name;view.setAttribute("aria-label",button.textContent+" snapshot");
+    view.replaceChildren(el("div","peek-in",...make[name](document.getElementById("page-"+name)),more));
+  };
+  for(const b of buttons)b.addEventListener("click",()=>open(b.getAttribute("aria-expanded")==="true"?null:b));
 });
 </script>
 <script>
@@ -1792,59 +1840,19 @@ addEventListener("DOMContentLoaded",()=>{
 <main class="card">
 <section class="page" id="page-about">
   <h2>About Me</h2>
-  <ul>
-    <li>Clemson University, SC</li>
-    <li>Holcombe Department of Electrical and Computer Engineering</li>
-    <li>Ask me about my double major and minor.</li>
-    <li>Please don't ask me about my thinning hair.</li>
-  </ul>
+  <!-- PLACEHOLDER: replace this whole div with your writing, as <p>paragraphs</p> or a <ul>list</ul>. -->
+  <div class="soon"><p>Something new is on its way here.</p></div>
 
-  <h2>My Activities</h2>
-  <ul class="activities">
-    <li><strong>Embedded developer / software engineer for the IEEE Robotics Team</strong>
-      <ul>
-        <li>Experience with the Arduino and Micropython development environments</li>
-        <li>Developing libraries for sensors such as the QMC5883L and BMI270</li>
-      </ul>
-    </li>
-    <li><strong>Photonic Engineering / Applied Mathematics researcher with Clemson Advanced Materials Research Lab</strong>
-      <ul>
-        <li>Researcher for theoretical and experimental models of ultrafast laser-material interaction</li>
-        <li>Developing simulations in Python</li>
-        <li>High-level mathematics and physics experience.</li>
-      </ul>
-    </li>
-    <li><strong>Lab Assistant in Riggs Hall (ECE Department Building)</strong>
-      <ul>
-        <li>Soldering workshops and assistance</li>
-        <li>3D Printing Technical Work</li>
-        <li>PCB Soldering / Design Experience</li>
-      </ul>
-    </li>
-    <li><strong>Currently an ML and Stochastic Algorithms Researcher</strong>
-      <ul>
-        <li>National Science Foundation (NSF) Research</li>
-        <li>Federated learning, distributed systems, stochastic optimization, security, etc.</li>
-        <li>Privileged to begin thesis work early on Bayesian ML and Byzantine attacks</li>
-      </ul>
-    </li>
-  </ul>
+  <h2>A Quick Look</h2>
+  <!-- Each button opens a snapshot of a page underneath. The script fills it from the page itself, so it is always up to date. -->
+  <div class="peeks">
+    <button type="button" class="peek" data-page="academics" aria-expanded="false" aria-controls="peek-view"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5zM6 11.2V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-4.8M22 9v6"/></svg><span>Academics</span></button>
+    <button type="button" class="peek" data-page="notes" aria-expanded="false" aria-controls="peek-view"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M5 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5zM5 3v18M9 8h6M9 12h6M9 16h3"/></svg><span>Jacob's Notes</span></button>
+    <button type="button" class="peek" data-page="projects" aria-expanded="false" aria-controls="peek-view"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg><span>Projects</span></button>
+    <button type="button" class="peek" data-page="research" aria-expanded="false" aria-controls="peek-view"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/></svg><span>Research</span></button>
+  </div>
+  <section class="peek-view" id="peek-view" aria-live="polite" hidden></section>
 </section>
-
-
-<!--
-6 B's rest As
-  F23 P
-  S24 D
-  F24 P
-  S25 D
-  F25 D
-  S26 D
-  F26 D
-  S27
-  F27
--->
-
 
 <section class="page" id="page-academics" hidden>
   

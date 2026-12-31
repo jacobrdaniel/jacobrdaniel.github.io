@@ -84,9 +84,6 @@ video.portrait{object-position:62% 50%}  /* the face and the glowing orb */
 .card h3{font-size:20px;font-weight:600;margin:24px 0 10px}
 .card ul{margin:0 0 20px;padding-left:1.6em;font-size:19px}
 .card li{margin:6px 0}
-.card .activities>li{margin-bottom:18px}
-.card .activities>li>strong{display:block;font-weight:600;margin-bottom:8px}
-.card .activities ul{list-style:circle;margin:0}
 
 /* Academics: collapsible honor lists. */
 
@@ -231,6 +228,45 @@ video.portrait{object-position:62% 50%}  /* the face and the glowing orb */
   .course-filter{display:flex}.course-filter button{flex:1 1 auto;padding:7px 8px;font-size:14px}.course-filter .n{display:none}}
 @media(prefers-reduced-motion:reduce){.prog-icon,.prog-icon *{animation:none!important}
   .ring .fill,.pips i,.check path,.program,.seg-ind{transition:none}}
+
+/* About page: a placeholder, and buttons that each open a snapshot of another page (.peek-view, filled by a script in index.html). */
+.soon{margin:0 0 36px;padding:44px 24px;border:1px dashed var(--faint);border-radius:12px;background:var(--tile-bg);text-align:center;color:var(--muted)}
+.card .soon p{margin:0}
+.peek[data-page="academics"],.peek-view[data-page="academics"]{--c:#4ea8ff}
+.peek[data-page="notes"],.peek-view[data-page="notes"]{--c:#b98cff}
+.peek[data-page="projects"],.peek-view[data-page="projects"]{--c:#3ecf8e}
+.peek[data-page="research"],.peek-view[data-page="research"]{--c:#f5b301}
+.peeks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.peek{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 8px 14px;border:1px solid var(--tile-edge);border-radius:12px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--c) 14%,transparent),transparent 65%),var(--tile-bg);box-shadow:var(--tile-shadow);
+  font:inherit;font-size:17px;font-weight:600;color:inherit;cursor:pointer;transition:transform .3s cubic-bezier(.34,1.6,.64,1),border-color .3s,box-shadow .3s}
+.peek svg{fill:none;stroke:var(--c);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.peek svg path{fill:none}
+.peek:hover{transform:translateY(-3px);border-color:var(--c)}
+.peek:active{transform:scale(.98)}
+.peek:focus-visible{outline:2px solid var(--c);outline-offset:3px}
+.peek[aria-expanded="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c),0 0 28px -8px var(--c),var(--tile-shadow)}
+.peek-view{margin:0 0 20px;padding:20px;border:1px solid color-mix(in srgb,var(--c) 45%,var(--tile-edge));border-radius:12px;background:var(--tile-bg);box-shadow:var(--tile-shadow)}
+.peek-in{animation:peek-in .35s ease-out}
+@keyframes peek-in{from{opacity:0;transform:translateY(-8px)}}
+.card .peek-view ul{list-style:none;margin:0 0 18px;padding:0}
+.card .peek-view li{margin:0}
+.peek-view small{display:block;font-size:14px;color:var(--faint);line-height:1.45}
+.peek-view h4{margin:0 0 4px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}
+.card .peek-view .peek-list li{display:flex;gap:12px;padding:9px 0;font-size:17px;line-height:1.4}
+.peek-list li+li{border-top:1px solid var(--line)}
+.peek-list img{flex:none;margin-top:1px}
+.peek-list strong{font-weight:600}
+.peek-list a{text-decoration:none}
+.peek-list a:hover{text-decoration:underline}
+.card .peek-view .peek-programs,.card .peek-view .peek-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;text-align:center}
+.card .peek-view .peek-stats{grid-template-columns:repeat(4,minmax(0,1fr));padding-top:16px;border-top:1px solid var(--line)}
+.peek-programs li{font-size:16px;line-height:1.35}
+.peek-programs .prog-icon{width:100%;max-width:170px;margin:0 auto 8px}
+.peek-programs strong{display:block;font-weight:600}
+.peek-stats strong{display:block;font-size:26px;font-weight:600;line-height:1.2}
+@media(max-width:768px){.peeks{grid-template-columns:repeat(2,minmax(0,1fr))}.card .peek-view .peek-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.peek-programs li{font-size:14px}.peek-view{padding:16px}}
+@media(prefers-reduced-motion:reduce){.peek{transition:none}.peek-in{animation:none}}
 
 /* Small logo used in place of a word in running text (e.g. Python). */
 .inline-icon{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em}
