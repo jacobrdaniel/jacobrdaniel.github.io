@@ -529,7 +529,7 @@ addEventListener("DOMContentLoaded",()=>{
 // localStorage ("world") and on <html data-world>. A WebGL shader ray-casts the globe onto a fixed canvas (.globe in style.css)
 // behind the page, under real stars. It is seen from close by: the globe is wider than the screen and its horizon
 // curves across the top.
-//   Earth: the day map with drifting clouds, city lights on the night side, a thin atmosphere and a green ping on Clemson, SC.
+//   Earth: the day map, its mountains lit by the slopes of the real terrain, with drifting clouds, city lights on the night side, a thin atmosphere and a green ping on Clemson, SC.
 //     A small satellite follows the horizon from left to right, just above it, then comes around again.
 //   Moon: a color map lit using the slopes of the real terrain. An Apollo spacecraft flies the satellite's route, and a small Earth
 //     hangs in the sky.
@@ -544,7 +544,7 @@ addEventListener("DOMContentLoaded",async()=>{
   const TURN=120,TILT=0;  // seconds per turn; degrees north the view looks from
   // start: the longitude in the middle when the page opens. spot: latitude and longitude of the ping, if any. maps: each sampler in the shader and its file, or a small and a sharp one.
   const WORLDS={
-    earth:{start:-70.8374,spot:[34.6834,-82.8374],maps:{day:["earth/day-small","earth/day"],night:["earth/night"],clouds:["earth/clouds"]}},
+    earth:{start:-70.8374,spot:[34.6834,-82.8374],maps:{day:["earth/day-small","earth/day"],night:["earth/night"],clouds:["earth/clouds"],east:["earth/slope-east-small","earth/slope-east"],north:["earth/slope-north-small","earth/slope-north"]}},
     moon:{start:15.6339,maps:{soil:["moon/ground-small","moon/ground"],east:["moon/slope-east"],north:["moon/slope-north"],home:["moon/earth"]}},
   };
   const canvas=document.querySelector(".globe"),toggle=document.getElementById("world-toggle"),card=document.querySelector("main.card"),root=document.documentElement;
@@ -555,11 +555,13 @@ in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
   const FRAG=`precision highp float;
 uniform vec4 card;uniform vec2 center;uniform float R,px,lon0,tilt,time,strength,high;uniform sampler2D stars,beat;  // high: the canvas's height
 #ifdef MOON
-uniform sampler2D soil,east,north,home;uniform vec3 homeAt;  // color, slopes, the Earth; where the Earth is and its size, in globe radii
-const float RELIEF=2.2;
+uniform sampler2D soil,home;uniform vec3 homeAt;  // color, the Earth; where the Earth is and its size, in globe radii
+const float RELIEF=2.2,STEEP=.6,LEVEL=.5;
 #else
 uniform sampler2D day,night,clouds;uniform vec2 spot;
+const float RELIEF=10.,STEEP=.12,LEVEL=128./255.;
 #endif
+uniform sampler2D east,north;  // slopes of the terrain: LEVEL is flat, 0 and 1 are STEEP; RELIEF exaggerates them
 uniform vec3 sat,orbit;uniform float satSize;  // spacecraft: position and half its span in globe radii; orbit is its orbit's axis
 out vec4 color;
 const float PI=3.14159265,FROST=9.;
@@ -852,20 +854,22 @@ void main(){
   float lon=atan(q.x,q.z)+lon0,lat=asin(clamp(q.y,-1.,1.));
   vec2 uv=vec2(lon/(2.*PI)+.5,(.5-lat/PI)/.625);
   slopes(uv);
-#ifdef MOON
-  // Tilt the surface by the slopes of the real terrain, a little exaggerated, so that craters and mountains catch the light.
-  // No air: a hard edge between day and night, and no glow around the globe. The night side has a trace of light from Earth.
-  vec3 ground=map(soil,uv,frost),toEast=normalize(vec3(q.z,0.,-q.x)+vec3(1e-5)),toNorth=cross(q,toEast);
-  vec2 slope=(vec2(map(east,uv,frost).r,map(north,uv,frost).r)*2.-1.)*.6*RELIEF;
+  // Tilt the surface by the slopes of the real terrain, exaggerated, so that mountains and craters catch the light.
+  vec3 toEast=normalize(vec3(q.z,0.,-q.x)+vec3(1e-5)),toNorth=cross(q,toEast);
+  vec2 slope=(vec2(map(east,uv,frost).r,map(north,uv,frost).r)-LEVEL)*2.*STEEP*RELIEF;
   vec3 b=normalize(q-slope.x*toEast-slope.y*toNorth);
   b=vec3(b.x,b.y*c-b.z*s,b.z*c+b.y*s);
+#ifdef MOON
+  // No air: a hard edge between day and night, and no glow around the globe. The night side has a trace of light from Earth.
+  vec3 ground=map(soil,uv,frost);
   float sun=max(0.,dot(b,L))*smoothstep(-.12,.12,dot(n,L)),lit=pow(sun,.8);
   vec3 col=ground*(2.2*lit+vec3(.03,.042,.065));
 #else
   vec3 ground=map(day,uv,frost);
   float cloud=map(clouds,uv+vec2(time*.00012,0.),frost).r,city=map(night,uv,frost).r;
-  float sun=dot(n,L),lit=smoothstep(-.15,.45,sun);
-  vec3 col=mix(pow(ground,vec3(.8))*1.25,vec3(1.),cloud*.75)*(lit*(.35+.75*max(sun,0.)));
+  // The land is lit by its slopes, the clouds over it as a smooth ball. The oceans are level, and nothing glints deep in the night.
+  float sun=dot(n,L),lit=smoothstep(-.15,.45,sun),hill=mix(sun,dot(b,L),smoothstep(-.25,.05,sun));
+  vec3 col=mix(pow(ground,vec3(.8))*1.25*smoothstep(-.15,.45,hill)*(.35+.75*max(hill,0.)),vec3(lit*(.35+.75*max(sun,0.))),cloud*.75);
   col+=vec3(1.,.78,.45)*city*(1.-lit)*(1.-cloud*.7);
   float rim=pow(1.-n.z,3.);
   col+=vec3(.25,.55,1.)*rim*(.12+.75*lit);
