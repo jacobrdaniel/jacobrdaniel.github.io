@@ -11,7 +11,6 @@ a:hover{color:var(--accent)}
 .sidebar{padding-top:8px}
 .portrait-wrap{position:relative}
 .portrait{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;border:2px solid var(--line)}
-video.portrait{object-position:62% 50%}  /* the face and the glowing orb */
 .name{font-size:34px;font-weight:600;letter-spacing:-.01em;line-height:1.25;margin:16px 0 0}
 .handle{font-size:23px;font-weight:300;color:var(--faint);margin:0 0 16px}
 .bio{margin:0 0 16px;color:var(--fg)}
