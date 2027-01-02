@@ -1121,6 +1121,7 @@ void main(){
 <script>
 // Academics page. Achievements: each time the stats come into view (including when the page is opened) the numbers count
 // up from zero while CSS fills the GPA ring, pops in the stars and draws the check; class "go" starts it.
+// The GPA ring and number also replay each time the cursor moves onto their card.
 // Coursework: the filter (a segmented control) or a program card shows one area's chips; the chips that stay glide to
 // their new places (FLIP) and the ones that appear scale in.
 addEventListener("DOMContentLoaded",()=>{
@@ -1128,10 +1129,13 @@ addEventListener("DOMContentLoaded",()=>{
   const stats=document.querySelector(".stats");
   if(stats){
     const nums=[...stats.querySelectorAll("[data-count]")];
+    const runs=new Map();  // the latest run for each number, so that a replay stops the one before it
     const count=el=>{
+      const run={};runs.set(el,run);
       const end=+el.dataset.count,dec=+(el.dataset.decimals||0),suf=el.dataset.suffix||"",t0=performance.now(),T=1300;
       const step=t=>{
-        const k=Math.min(1,(t-t0)/T),v=end*(1-Math.pow(1-k,3));
+        if(runs.get(el)!==run)return;
+        const k=Math.max(0,Math.min(1,(t-t0)/T)),v=end*(1-Math.pow(1-k,3));
         el.textContent=v.toFixed(dec)+suf;
         if(k<1)requestAnimationFrame(step);
       };
@@ -1141,6 +1145,14 @@ addEventListener("DOMContentLoaded",()=>{
       stats.classList.toggle("go",e.isIntersecting);
       if(e.isIntersecting&&!still)nums.forEach(count);
     },{threshold:.4}).observe(stats);
+    const gpa=stats.querySelector(".gpa"),fill=gpa.querySelector(".fill"),full=fill.style.getPropertyValue("--p")+" 100";
+    let refill;
+    gpa.addEventListener("mouseenter",()=>{
+      if(still)return;
+      refill?.cancel();
+      refill=fill.animate([{strokeDasharray:"0 100"},{strokeDasharray:full}],{duration:1300,easing:"cubic-bezier(.2,.8,.3,1)"});
+      count(gpa.querySelector(".stat-num"));
+    });
   }
   const filter=document.querySelector(".course-filter"),list=document.querySelector(".courses");
   if(!filter||!list)return;
